@@ -24,7 +24,12 @@ textures/          textures papier (créées ou sourcées, licence notée)
 refs/              images de référence (vrais livres pop-up, étalonnage)
 renders/           sorties PNG (ignoré par git)
 web/               page three.js (index.html, src/, assets/)
+tools/             outils de dev (serveur sans cache)
+build/             fichiers intermédiaires (bake), ignoré par git
 ```
+
+Image de repli de la page (`web/assets/enqueter_poster.webp`), tirée du meilleur rendu Cycles :
+`magick renders/enqueter_v3.png -resize 720x1280 -quality 78 web/assets/enqueter_poster.webp`
 
 ## Commandes
 
@@ -42,17 +47,31 @@ $BLENDER -b -P blender/scripts/build_enqueter.py -- --out renders/enqueter_v1.pn
 
 Options du script : `--samples N`, `--res-scale 0.5` (aperçu rapide), `--no-render` (sauve seulement le `.blend`).
 
-Export GLB (à venir, `blender/scripts/export_glb.py`) :
+Options : `--frame N` rend une image du dépliage (1 = livre presque fermé, 120 = pose finale, défaut).
+
+Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/bake/`, ignoré) :
 
 ```bash
-$BLENDER -b blender/enqueter.blend -P blender/scripts/export_glb.py -- --out web/assets/enqueter.glb
+$BLENDER -b blender/enqueter.blend -P blender/scripts/bake_export.py -- --out web/assets/enqueter.glb
 ```
 
-Serveur local de la page web :
+Cuit par objet : couleur + normal map (fibres). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_enqueter.py --no-render`, puis `bake_export.py`.
+
+Serveur local sans cache (port 8214, aussi déclaré dans `.claude/launch.json`) :
 
 ```bash
-python3 -m http.server 8000 -d web
+python3 tools/serve.py
 ```
+
+## Page three.js (`web/`)
+
+- three.js 0.170 via importmap CDN, pas de build.
+- Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées). Timeline 24 fps, 120 images, reprise de `build_enqueter.py` (constantes `FPS`, `DOOR_LIGHT`, `MOON_ON` dans `main.js`).
+- Lumières recréées en JS (lune directionnelle avec ombres, fill froid, hémisphère, point chaud dans le hangar accroché à `InteriorWarmAnchor`).
+- Post : GTAO (desktop seulement), tilt-shift centré sur la porte, bloom, puis split-tone, vignettage et grain. `BokehPass` écarté : il noircissait l'image.
+- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `moon`, `fill`, `hemi`, `warm`, `tilt`, `exposure`.
+- Captures dans le panneau navigateur : forcer `opacity: 1` sur `canvas.gl`, car le fondu CSS reste figé quand le panneau est en arrière-plan. Masquer aussi `.poster`, l'image de repli tirée de `renders/`.
+- `prefers-reduced-motion` : la scène est affichée dépliée, sans animation.
 
 ## Boucle de vérification
 

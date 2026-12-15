@@ -2,7 +2,7 @@
 
 Usage (depuis la racine du dépôt) :
     /Applications/Blender.app/Contents/MacOS/Blender -b -P blender/scripts/build_enqueter.py -- \
-        --out renders/enqueter_v1.png [--samples 384] [--res-scale 1.0] [--no-render]
+        --out renders/enqueter_v1.png [--samples 384] [--res-scale 1.0] [--frame N] [--no-render]
 
 Unités : mètres, échelle réelle (livre ouvert ~30 x 21 cm), pour que la profondeur
 de champ et la diffusion de la lumière soient physiquement plausibles.
@@ -39,6 +39,7 @@ def parse_args():
     p.add_argument("--res-scale", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=214)
     p.add_argument("--no-render", action="store_true")
+    p.add_argument("--frame", type=int, default=0, help="image à rendre (défaut : la dernière)")
     return p.parse_args(argv)
 
 
@@ -371,14 +372,21 @@ def build_book(mats, cutter):
     t2, d, n, _ = back_frame()
     prof = spread_profile()
     x0, x1 = -PAGE_W / 2, PAGE_W / 2
-    polys = []
-    for a, b in zip(prof[:-1], prof[1:]):
-        polys.append([Vector((x0, a.y, a.z)), Vector((x1, a.y, a.z)),
-                      Vector((x1, b.y, b.z)), Vector((x0, b.y, b.z))])
-    # winding : normale vers l'intérieur du livre (haut / vers la caméra)
-    sheet = mesh_from_polys("SpreadSheet", polys, mats['kraft'])
-    solidify(sheet, SHEET_T, offset=-1.0)
-    bool_cut(sheet, cutter)
+
+    def strip(name, pts):
+        polys = []
+        for a, b in zip(pts[:-1], pts[1:]):
+            polys.append([Vector((x0, a.y, a.z)), Vector((x1, a.y, a.z)),
+                          Vector((x1, b.y, b.z)), Vector((x0, b.y, b.z))])
+        # winding : normale vers l'intérieur du livre (haut / vers la caméra)
+        ob = mesh_from_polys(name, polys, mats['kraft'])
+        solidify(ob, SHEET_T, offset=-1.0)
+        return ob
+
+    # Deux pièces pour l'animation : page du bas fixe, pliure + page du fond mobiles
+    strip("SheetBottom", prof[:2])
+    sheet_back = strip("SheetBack", prof[1:])
+    bool_cut(sheet_back, cutter)
 
     # Bloc de pages du bas
     top = -SHEET_T
@@ -402,6 +410,7 @@ def build_book(mats, cutter):
     cb.matrix_world = m
     bool_cut(bb, cutter)
     bool_cut(cb, cutter)
+    back_parts = [sheet_back, bb, cb]
 
     # Dos (spine) arrondi sous la pliure
     spine = box("Spine", x0 - 0.004, x1 + 0.004, -0.010, 0.010,
@@ -411,7 +420,7 @@ def build_book(mats, cutter):
     # Table
     tbl = box("Table", -1.0, 1.0, -1.0, 1.0, -0.06, top - BLOCK_T - COVER_T - 0.0001,
               mats['table'])
-    return m
+    return back_parts
 
 
 def bool_cut(ob, cutter):
@@ -467,6 +476,7 @@ def build_vellum_and_backlight(mats, m_page):
         Vector((0.11, 0.225, -SHEET_T - 0.0002)), Vector((-0.11, 0.225, -SHEET_T - 0.0002)),
     ]], mats['vellum'], normal_hint=(0, 0, 1))
     v.matrix_world = m_page
+    v.name = "Vellum"
 
     # Lumière froide derrière la page du fond (« la lune »)
     ld = bpy.data.lights.new("MoonBacklight", 'AREA')
@@ -479,6 +489,7 @@ def build_vellum_and_backlight(mats, m_page):
     lo.matrix_world = m_page @ Matrix.Translation((0.02, 0.165, -0.06))
     # la lampe éclaire le long de son -Z : vers la caméra (+n)
     lo.rotation_euler = (-n).to_track_quat('Z', 'Y').to_euler()
+    return [v, lo]
 
 
 def build_building(mats):
@@ -621,6 +632,69 @@ def build_talus(mats, rng, y, base_h, amp, mat, name, bow=0.004, blades=0.0, val
     f = mesh_from_polys(name + "Foot", foot, mat, normal_hint=(0, 0, 1))
     solidify(f, BLACK_T, +1)
     return t
+
+
+# ----------------------------------------------------------------------- animation
+#
+# Dépliage piloté plus tard par le scroll (three.js : AnimationMixer.setTime).
+# Image 1 = livre presque fermé, FRAME_END = pose du rendu de référence.
+
+FPS = 24
+FRAME_END = 120
+
+
+def pivot(name, location, children):
+    """Empty-charnière ; les enfants gardent leur position monde (transforms locaux
+    propres, sans matrix_parent_inverse, pour un glTF lisible)."""
+    pv = link(bpy.data.objects.new(name, None))
+    pv.empty_display_size = 0.01
+    pv.location = location
+    bpy.context.view_layer.update()
+    for ch in children:
+        mw = ch.matrix_world.copy()
+        ch.parent = pv
+        ch.matrix_world = mw
+    return pv
+
+
+def key(ob, path, frames_values, index=-1):
+    """frames_values : [(frame, value)] ; value scalaire appliquée à path[index]."""
+    for f, v in frames_values:
+        if path == 'energy':
+            ob.data.energy = v
+            ob.data.keyframe_insert('energy', frame=f)
+            continue
+        getattr(ob, path)[index] = v
+        ob.keyframe_insert(path, index=index, frame=f)
+
+
+def animate(scene, back_parts, back_extra):
+    _, _, _, center = back_frame()
+    O = bpy.data.objects
+    # Page du fond : charnière au centre de la pliure, 85° → 0 (ouverte à 100°)
+    back = pivot("BackPagePivot", (0, center.y, center.z),
+                 back_parts + back_extra + [O["SkyCutter"]])
+    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+
+    # Bâtiment : se relève autour du pied de façade, profondeur qui se déplie
+    bld = pivot("BuildingPivot", (0, YF, 0),
+                [O[n] for n in ("FrontWall", "BackWall", "SideL", "SideR", "Roof", "Door",
+                                "InteriorWarm")])
+    key(bld, 'rotation_euler', [(1, math.radians(-89)), (18, math.radians(-89)), (72, 0.0)], 0)
+    key(bld, 'scale', [(1, 0.06), (18, 0.06), (72, 1.0)], 1)
+
+    for name, y, f0, f1 in (("TalusBack", -0.128, 30, 80), ("TalusFront", -0.175, 40, 88)):
+        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
+        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
+
+    # La porte s'entrouvre en dernier, la lumière s'allume avec elle
+    key(O["Door"], 'rotation_euler', [(1, 0.0), (88, 0.0), (108, DOOR_OPEN)], 2)
+    key(O["InteriorWarm"], 'energy', [(1, 0.0), (86, 0.0), (104, O["InteriorWarm"].data.energy)])
+    key(O["MoonBacklight"], 'energy', [(1, 0.0), (60, O["MoonBacklight"].data.energy)])
+
+    scene.render.fps = FPS
+    scene.frame_start = 1
+    scene.frame_end = FRAME_END
 
 
 # --------------------------------------------------------------------- light, camera
@@ -827,8 +901,8 @@ def main():
     }
 
     cutter, m_page, holes = build_sky_cutter(args.seed)
-    build_book(mats, cutter)
-    build_vellum_and_backlight(mats, m_page)
+    back_parts = build_book(mats, cutter)
+    back_extra = build_vellum_and_backlight(mats, m_page)
     focus = build_building(mats)
     build_talus(mats, rng, y=-0.128, base_h=0.016, amp=0.006, mat=mats['black2'], name="TalusBack",
                 bow=0.003, blades=0.0, valley=0.6)
@@ -836,6 +910,8 @@ def main():
                 bow=0.005, blades=0.0, valley=0.55)
     build_lights_world(scene)
     build_camera(scene, focus)
+    animate(scene, back_parts, back_extra)
+    scene.frame_set(args.frame if args.frame else scene.frame_end)
     setup_render(scene, args)
     setup_compositor(scene)
 

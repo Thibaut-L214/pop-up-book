@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>De l'enquête à la loi</title>
+  <meta name="description" content="Un livre pop-up en papier découpé : de l'enquête à la loi, en cinq étapes.">
+  <meta name="theme-color" content="#070a12">
+  <link rel="stylesheet" href="src/style.css">
+  <link rel="preload" href="assets/enqueter.glb" as="fetch" crossorigin>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <a class="skip" href="#fin">Passer l'animation</a>
+
+  <header class="intro">
+    <p class="kicker">Un livre en cinq étapes</p>
+    <h1>De l'enquête à la loi</h1>
+    <p class="lead">Faites défiler pour tourner les pages.</p>
+  </header>
+
+  <main>
+    <section class="scrolly" id="etape-1" aria-labelledby="t-enqueter">
+      <div class="stage">
+        <figure class="stage-figure">
+          <img class="poster" src="assets/enqueter_poster.webp" alt="" width="720" height="1280">
+          <canvas class="gl" aria-hidden="true"></canvas>
+          <figcaption class="sr-only">
+            Illustration : un livre pop-up en papier s'ouvre la nuit. Un hangar en carton gris
+            se déplie sous une lune découpée dans la page ; sa porte s'entrouvre sur une lumière orange.
+          </figcaption>
+        </figure>
+      </div>
+
+      <div class="steps">
+        <article class="step">
+          <p class="kicker">Étape 1 sur 5</p>
+          <h2 id="t-enqueter">Enquêter</h2>
+          <p>Tout commence la nuit, devant une porte entrouverte.</p>
+        </article>
+        <article class="step">
+          <p>Avant de changer la loi, il faut montrer ce qui se passe derrière les murs.
+            [à compléter]</p>
+        </article>
+        <article class="step">
+          <p>[à compléter]</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="next" id="fin" aria-labelledby="t-next">
+      <p class="kicker">Étape 2 sur 5</p>
+      <h2 id="t-next">Révéler</h2>
+      <p>[à compléter]</p>
+    </section>
+  </main>
+
+  <noscript><p class="noscript">L'animation nécessite JavaScript ; l'illustration fixe reste visible.</p></noscript>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

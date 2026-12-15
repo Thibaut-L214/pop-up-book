@@ -1,0 +1,113 @@
+/* Mobile first. Polices : FatFrank (titres) et Source Sans 3 (texte), à auto-héberger
+   dans assets/fonts/ ; en attendant, repli système. */
+:root {
+  --bg: #070a12;
+  --ink: #f4f1ea;
+  --ink-soft: #c9c4b8;       /* 10.9:1 sur --bg */
+  --card: rgba(7, 10, 18, 0.82);
+  --don: #ff6028;            /* réservé au don */
+  --font-title: "FatFrank", "Source Sans 3", system-ui, sans-serif;
+  --font-text: "Source Sans 3", system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); color: var(--ink); }
+
+body {
+  margin: 0;
+  font-family: var(--font-text);
+  font-size: 1.125rem;
+  line-height: 1.55;
+}
+
+h1, h2 { font-family: var(--font-title); line-height: 1.1; margin: 0 0 0.5rem; }
+h1 { font-size: clamp(2.2rem, 9vw, 4.5rem); }
+h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
+
+.kicker {
+  margin: 0 0 0.4rem;
+  font-size: 0.875rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+.skip {
+  position: absolute; left: 1rem; top: -4rem; z-index: 10;
+  padding: 0.6rem 1rem; background: var(--ink); color: var(--bg);
+}
+.skip:focus { top: 1rem; }
+
+.sr-only {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
+}
+
+.intro {
+  min-height: 80svh;
+  display: flex; flex-direction: column; justify-content: center;
+  padding: 2rem 1.25rem;
+}
+.lead { color: var(--ink-soft); margin: 0; }
+
+/* Scrollytelling : la scène reste collée, les cartes défilent par-dessus */
+.scrolly { position: relative; }
+
+.stage {
+  position: sticky; top: 0;
+  height: 100svh;
+  overflow: hidden;
+}
+.stage-figure { margin: 0; width: 100%; height: 100%; position: relative; }
+.poster, .gl {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.gl { opacity: 0; transition: opacity 0.8s ease; }
+.is-ready .gl { opacity: 1; }
+
+.steps {
+  position: relative;
+  margin-top: -100svh;          /* les cartes passent sur la scène collée */
+  padding: 0 1rem;
+  pointer-events: none;
+}
+.step {
+  min-height: 110svh;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  padding-bottom: 12svh;
+}
+.step > * { pointer-events: auto; }
+.step h2, .step p, .step .kicker {
+  max-width: 32rem;
+}
+.step > :first-child { margin-top: 0; }
+.step p:not(.kicker) {
+  margin: 0;
+  padding: 1rem 1.1rem;
+  background: var(--card);
+  border-radius: 4px;
+}
+.step h2, .step .kicker {
+  padding: 0 1.1rem;
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+}
+
+.next {
+  min-height: 70svh;
+  padding: 4rem 1.25rem;
+}
+
+.noscript { padding: 1rem; }
+
+@media (min-width: 900px) {
+  .steps { padding: 0 4vw; }
+  .step { justify-content: center; padding-bottom: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .gl { transition: none; }
+}
