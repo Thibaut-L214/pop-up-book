@@ -44,12 +44,53 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-.intro {
-  min-height: 80svh;
-  display: flex; flex-direction: column; justify-content: center;
+/* Étape 0 : la couverture. Le titre et le menu sont en HTML ; avec WebGL, le script les
+   pose sur la couverture et sur les marque-pages 3D (variables --x / --y). */
+.cover { height: 260svh; }
+.cover-overlay {
+  position: sticky; top: 0;
+  height: 100svh;
+  margin-top: -100svh;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 2rem;
   padding: 2rem 1.25rem;
+  text-align: center;
 }
-.lead { color: var(--ink-soft); margin: 0; }
+.cover-title h1 { margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85); }
+.cover-title .kicker { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
+.cover-nav ol {
+  list-style: none; margin: 0; padding: 0;
+  display: flex; gap: 0.75rem;
+}
+.cover-nav a {
+  display: flex; align-items: center; justify-content: center;
+  width: 44px; height: 44px;              /* cible tactile */
+  border: 3px solid var(--tab);
+  border-radius: 50%;
+  background: rgba(7, 10, 18, 0.85);
+  color: var(--ink);
+  font-weight: 700;
+  text-decoration: none;
+}
+.cover-nav a:hover { background: rgba(7, 10, 18, 1); }
+.cover-hint { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
+
+.has-gl .cover-overlay { display: block; padding: 0; }
+.has-gl .cover-title {
+  position: absolute;
+  left: var(--x, 50%); top: var(--y, 42%);
+  transform: translate(-50%, -50%);
+  width: min(90vw, 28rem);
+}
+.has-gl .cover-nav li {
+  position: absolute;
+  left: var(--x, calc(50% + (var(--i) - 2) * 3.5rem));
+  top: var(--y, 66%);
+  transform: translate(-50%, 0.6rem);     /* sous la pointe du marque-page */
+}
+.has-gl .cover-hint {
+  position: absolute; left: 0; right: 0; bottom: 6svh;
+}
 
 /* Scrollytelling : une scène fixe partagée (WebGL), les cartes défilent par-dessus.
    Sans WebGL ni JS, chaque section montre son image fixe (.fallback), collée en haut. */
@@ -68,7 +109,7 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 .gl { opacity: 0; }
 .stage.is-ready .gl { opacity: 1; }
 
-.intro, main { position: relative; z-index: 1; }
+.cover, main { position: relative; z-index: 1; }
 
 .scrolly { position: relative; }
 .fallback {

@@ -23,7 +23,7 @@ const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) 
   step: STEPS[el.dataset.step],
   view: null,          // scène chargée
   loading: null,
-  current: reducedMotion ? 1 : 0,
+  current: reducedMotion ? (STEPS[el.dataset.step].still ?? 1) : 0,
 }));
 
 let renderer = null;
@@ -86,7 +86,7 @@ function start() {
       const actions = gltf.animations.map((clip) => { const a = mixer.clipAction(clip); a.play(); return a; });
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
-      const update = sec.step.setup({ scene, root: gltf.scene, params });
+      const update = sec.step.setup({ scene, root: gltf.scene, params, camera, stage });
       const post = makePost(renderer, scene, camera, { lowPower, tilt: Number(params.get('tilt') ?? sec.step.tilt) });
       sec.view = {
         scene, camera, seek, update, post,
@@ -119,13 +119,16 @@ function start() {
   resize();
 
   // ---------------------------------------------------------------- scroll
+  // Hauteur d'écran : celle de la scène fixe (inset: 0). innerHeight varie avec la barre
+  // d'adresse mobile et ne correspond pas toujours aux unités svh de la mise en page.
+  const vh = () => stage.clientHeight;
   // progress : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
   function progress(sec) {
     const r = sec.el.getBoundingClientRect();
-    return Math.min(1, Math.max(0, -r.top / (r.height - innerHeight)));
+    return Math.min(1, Math.max(0, -r.top / (r.height - vh())));
   }
   function activeSection() {
-    const mid = innerHeight / 2;
+    const mid = vh() / 2;
     return sections.find((s) => { const r = s.el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
   }
 
@@ -153,7 +156,9 @@ function start() {
     stage.classList.toggle('is-ready', !!v);
     if (!v) { load(sec); return; }
 
-    const target01 = forced ?? (reducedMotion ? 1 : Math.min(1, p / 0.75));   // fini aux 3/4
+    const still = sec.step.still ?? 1;                                       // pose sans animation
+    const endAt = sec.step.endAt ?? 0.75;                                    // fin de l'animation
+    const target01 = forced ?? (reducedMotion ? still : Math.min(1, p / endAt));
     const k = forced !== null || reducedMotion ? 1 : Math.min(1, dt * 6);
     sec.current += (target01 - sec.current) * k;
     const t = sec.current * T_END;

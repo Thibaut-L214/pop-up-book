@@ -36,6 +36,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 
 | Étape | Script | Meilleur rendu | Ambiance |
 |---|---|---|---|
+| 0 Couverture | `build_couverture.py` | `renders/couverture_v2.png` (image 1) | livre fermé sous une lampe ; la couverture s'ouvre ; marque-pages = menu des étapes |
 | 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v3.png` | nuit, lune découpée, hangar, porte entrouverte |
 | 2 Révéler | `build_reveler.py` | `renders/reveler_v3.png` | aube, soleil de papier, une, télé, téléphones |
 
@@ -75,6 +76,8 @@ python3 tools/serve.py
 
 - three.js 0.170 via importmap CDN, pas de build.
 - Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver).
+- Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section.
+- Hauteur d'écran : `stage.clientHeight`, jamais `innerHeight`.
 - `src/steps.js` : une entrée par étape (GLB, image de repli, sujet de la mise au point, force du tilt-shift, lumières recréées en JS, effets pilotés par le temps). Les timings reprennent ceux du script Blender de l'étape.
 - `src/post.js` : GTAO (desktop seulement), tilt-shift centré sur le sujet, bloom, tone mapping AgX, puis contraste et saturation (équivalent du look AgX « Medium High Contrast » de Blender), split-tone, vignettage, grain. `BokehPass` écarté : il noircissait l'image.
 - Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées).

@@ -7,7 +7,7 @@
   <meta name="description" content="Un livre pop-up en papier découpé : de l'enquête à la loi, en cinq étapes.">
   <meta name="theme-color" content="#070a12">
   <link rel="stylesheet" href="src/style.css">
-  <link rel="preload" href="assets/enqueter.glb" as="fetch" crossorigin>
+  <link rel="preload" href="assets/couverture.glb" as="fetch" crossorigin>
   <script type="importmap">
     {
       "imports": {
@@ -20,15 +20,35 @@
 <body>
   <a class="skip" href="#fin">Passer l'animation</a>
 
-  <header class="intro">
-    <p class="kicker">Un livre en cinq étapes</p>
-    <h1>De l'enquête à la loi</h1>
-    <p class="lead">Faites défiler pour tourner les pages.</p>
+  <header class="scrolly cover" data-step="couverture" id="debut" aria-labelledby="titre">
+    <figure class="fallback">
+      <img src="assets/couverture_poster.webp" alt="" width="720" height="1280" fetchpriority="high">
+      <figcaption class="sr-only">
+        Illustration : un livre fermé, couverture de toile bleu nuit, posé sous une lampe de bureau ;
+        cinq marque-pages de couleur dépassent de la tranche.
+      </figcaption>
+    </figure>
+    <div class="cover-overlay">
+      <div class="cover-title">
+        <p class="kicker">Un livre en cinq étapes</p>
+        <h1 id="titre">De l'enquête à la loi</h1>
+      </div>
+      <nav class="cover-nav" aria-label="Étapes du livre">
+        <ol>
+          <li style="--i:0; --tab:#c94417"><a href="#etape-1">1<span class="sr-only"> Enquêter</span></a></li>
+          <li style="--i:1; --tab:#5f68d9"><a href="#etape-2">2<span class="sr-only"> Révéler</span></a></li>
+          <li style="--i:2; --tab:#ffffff"><a href="#etape-3">3<span class="sr-only"> Mobiliser</span></a></li>
+          <li style="--i:3; --tab:#fce283"><a href="#etape-4">4<span class="sr-only"> Négocier</span></a></li>
+          <li style="--i:4; --tab:#828aea"><a href="#etape-5">5<span class="sr-only"> Changer la loi</span></a></li>
+        </ol>
+      </nav>
+      <p class="cover-hint">Faites défiler pour ouvrir le livre</p>
+    </div>
   </header>
 
   <!-- Scène fixe partagée : une seule toile WebGL, l'étape active s'y dessine -->
   <div class="stage" aria-hidden="true">
-    <img class="poster" src="assets/enqueter_poster.webp" alt="" width="720" height="1280">
+    <img class="poster" src="assets/couverture_poster.webp" alt="" width="720" height="1280">
     <canvas class="gl"></canvas>
   </div>
 

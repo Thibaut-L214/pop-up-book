@@ -19,6 +19,77 @@ export const smoothstep = (a, b, x) => {
 const num = (params, name, fallback) => Number(params.get(name) ?? fallback);
 
 export const STEPS = {
+  // ---------------------------------------------------------------- 0. Couverture : le livre fermé
+  couverture: {
+    glb: 'assets/couverture.glb',
+    poster: 'assets/couverture_poster.webp',
+    focus: 'FocusCover',
+    tilt: 2.5,
+    still: 0,                      // prefers-reduced-motion : on garde le livre fermé
+    endAt: 0.97,                   // la descente de caméra s'achève pendant le fondu de sortie
+    background: 0x020306,
+    setup({ scene, root, params, camera, stage }) {
+      // Lampe de bureau : spot chaud et rasant depuis l'avant-gauche ; s'éteint à la fin
+      const lamp = new THREE.SpotLight(0xffc48a, 0, 0, THREE.MathUtils.degToRad(16), 0.8, 2);
+      lamp.position.copy(b2t(-0.56, -0.34, 0.24));
+      lamp.target.position.copy(b2t(0.0, -0.12, 0.02));
+      lamp.castShadow = true;
+      lamp.shadow.mapSize.set(2048, 2048);
+      lamp.shadow.camera.near = 0.2;
+      lamp.shadow.camera.far = 1.5;
+      lamp.shadow.bias = -0.0002;
+      lamp.shadow.normalBias = 0.0004;
+      lamp.shadow.radius = 4;
+      scene.add(lamp, lamp.target);
+      const lampMax = num(params, 'lamp', 6);
+
+      // Même lune et même ciel que l'étape 1, qui montent quand la lampe s'éteint
+      const target = b2t(0, -0.06, 0.03);
+      const moon = new THREE.DirectionalLight(0xa9c4ff, 0);
+      moon.position.copy(target).addScaledVector(b2t(-0.30, -0.33, -0.89).normalize(), -0.6);
+      moon.target.position.copy(target);
+      castShadow(moon, 0.3);
+      const fill = new THREE.DirectionalLight(0x9fb0d8, 0);
+      fill.position.copy(b2t(-0.30, -0.22, 0.30));
+      fill.target.position.copy(target);
+      const hemi = new THREE.HemisphereLight(0x7186b8, 0x2a1a0c, 0);
+      scene.add(moon, moon.target, fill, fill.target, hemi);
+
+      // Titre et menu HTML posés sur la couverture et sous les marque-pages
+      const overlay = document.querySelector('.cover-overlay');
+      const title = overlay.querySelector('.cover-title');
+      const hint = overlay.querySelector('.cover-hint');
+      const items = [...overlay.querySelectorAll('.cover-nav li')];
+      const center = root.getObjectByName('CoverCenter');
+      const tabs = items.map((_, i) => root.getObjectByName(`TabAnchor${i}`));
+      const v = new THREE.Vector3();
+      const place = (el, obj) => {
+        obj.getWorldPosition(v).project(camera);
+        el.style.setProperty('--x', `${((v.x + 1) / 2) * stage.clientWidth}px`);
+        el.style.setProperty('--y', `${((1 - v.y) / 2) * stage.clientHeight}px`);
+      };
+      const fade = (el, o) => {
+        el.style.opacity = o;
+        el.style.visibility = o < 0.02 ? 'hidden' : 'visible';   // hors de l'ordre de tabulation
+      };
+
+      return (t) => {
+        const lampOn = 1 - smoothstep(f(85), f(115), t);
+        const night = smoothstep(f(60), f(115), t);
+        lamp.intensity = lampMax * lampOn;
+        moon.intensity = num(params, 'moon', 7) * (0.15 + 0.85 * night);
+        fill.intensity = num(params, 'fill', 1.9) * (0.25 + 0.75 * night);
+        hemi.intensity = num(params, 'hemi', 0.5) * (0.25 + 0.75 * night);
+
+        place(title, center);
+        items.forEach((li, i) => place(li, tabs[i]));
+        fade(title, 1 - smoothstep(f(22), f(42), t));
+        fade(overlay.querySelector('.cover-nav'), 1 - smoothstep(f(18), f(34), t));
+        fade(hint, 1 - smoothstep(f(4), f(16), t));
+      };
+    },
+  },
+
   // ---------------------------------------------------------------- 1. Enquêter : la nuit
   enqueter: {
     glb: 'assets/enqueter.glb',
