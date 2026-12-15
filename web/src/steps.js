@@ -192,6 +192,30 @@ export const STEPS = {
       };
     },
   },
+
+  // ---------------------------------------------------------------- 3. Mobiliser : plein jour
+  mobiliser: {
+    glb: 'assets/mobiliser.glb',
+    poster: 'assets/mobiliser_poster.webp',
+    focus: 'FocusCrowd',
+    tilt: 2.5,
+    background: 0x2a2f38,
+    setup({ scene, params }) {
+      const target = b2t(0, -0.05, 0.05);
+      // Soleil franc depuis l'avant-gauche : les ombres tombent sur la page du fond
+      const sun = new THREE.DirectionalLight(0xfff0d8, num(params, 'sun', 4));
+      sun.position.copy(target).addScaledVector(b2t(0.45, 0.50, -0.74).normalize(), -0.6);
+      sun.target.position.copy(target);
+      castShadow(sun, 0.25);
+      sun.shadow.radius = 5;
+      const fill = new THREE.DirectionalLight(0xd2e0ff, num(params, 'fill', 1.2));
+      fill.position.copy(b2t(0.05, -0.32, 0.38));
+      fill.target.position.copy(target);
+      scene.add(sun, sun.target, fill, fill.target,
+        new THREE.HemisphereLight(0xdfe8ff, 0x6a5030, num(params, 'hemi', 0.7)));
+      return () => {};
+    },
+  },
 };
 
 function castShadow(light, half) {

@@ -39,6 +39,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | 0 Couverture | `build_couverture.py` | `renders/couverture_v2.png` (image 1) | livre fermé sous une lampe ; la couverture s'ouvre ; marque-pages = menu des étapes |
 | 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v3.png` | nuit, lune découpée, hangar, porte entrouverte |
 | 2 Révéler | `build_reveler.py` | `renders/reveler_v3.png` | aube, soleil de papier, une, télé, téléphones |
+| 3 Mobiliser | `build_mobiliser.py` | `renders/mobiliser_v2.png` | plein jour, foule en trois rangs, pancartes, pétitions qui s'envolent |
 
 `blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
 
@@ -63,6 +64,8 @@ Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/
 ```bash
 $BLENDER -b blender/reveler.blend -P blender/scripts/bake_export.py -- --out web/assets/reveler.glb
 ```
+
+Piège d'export : ne jamais animer une échelle jusqu'à 0 (l'exporteur glTF inverse la matrice du parent à l'image 1, les enfants partent à l'infini) ; descendre à 0,02.
 
 Cuit chaque mesh rendu : couleur + normal map (fibres). Propriétés personnalisées lues sur les objets : `bake_size` (sinon déduite de la taille), `rough`, `role` (`glow` = émissif réglé dans three.js). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_<etape>.py --no-render`, puis `bake_export.py`.
 
