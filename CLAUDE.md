@@ -40,8 +40,9 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v3.png` | nuit, lune découpée, hangar, porte entrouverte |
 | 2 Révéler | `build_reveler.py` | `renders/reveler_v3.png` | aube, soleil de papier, une, télé, téléphones |
 | 3 Mobiliser | `build_mobiliser.py` | `renders/mobiliser_v2.png` | plein jour, foule en trois rangs, pancartes, pétitions qui s'envolent |
+| 4 Négocier | `build_negocier.py` | `renders/negocier_v2.png` | lumière de bureau, trois tours, face à face, bulles, engagement scellé |
 
-`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
+`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
 
 ## Commandes
 

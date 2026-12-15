@@ -216,6 +216,30 @@ export const STEPS = {
       return () => {};
     },
   },
+
+  // ---------------------------------------------------------------- 4. Négocier : lumière de bureau
+  negocier: {
+    glb: 'assets/negocier.glb',
+    poster: 'assets/negocier_poster.webp',
+    focus: 'FocusTable',
+    tilt: 2.2,
+    background: 0x2c2e33,
+    setup({ scene, params }) {
+      const target = b2t(0, -0.05, 0.05);
+      // Soleil neutre depuis la droite : relief des tours, ombres sur la page du fond
+      const sun = new THREE.DirectionalLight(0xfff6ea, num(params, 'sun', 4));
+      sun.position.copy(target).addScaledVector(b2t(-0.74, 0.36, -0.57).normalize(), -0.6);
+      sun.target.position.copy(target);
+      castShadow(sun, 0.25);
+      sun.shadow.radius = 5;
+      const fill = new THREE.DirectionalLight(0xeaf0ff, num(params, 'fill', 1.1));
+      fill.position.copy(b2t(-0.18, -0.30, 0.34));
+      fill.target.position.copy(target);
+      scene.add(sun, sun.target, fill, fill.target,
+        new THREE.HemisphereLight(0xe6ecf5, 0x5a4a38, num(params, 'hemi', 0.7)));
+      return () => {};
+    },
+  },
 };
 
 function castShadow(light, half) {

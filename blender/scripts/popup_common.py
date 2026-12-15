@@ -141,6 +141,49 @@ def set_in(node, name, value):
         print(f"[warn] {node.bl_idname} has no input {name!r}")
 
 
+# ---------------------------------------------------------- pièces en repère local
+
+def group(name, parent=None, matrix=None):
+    g = link(bpy.data.objects.new(name, None))
+    g.empty_display_size = 0.01
+    if parent:
+        g.parent = parent
+    if matrix is not None:
+        g.matrix_basis = matrix
+    return g
+
+
+def child(ob, parent, bake_size=None, rough=None, role=None):
+    """Pièce construite en coordonnées locales du groupe (pas de parent inverse)."""
+    ob.parent = parent
+    if bake_size:
+        ob["bake_size"] = bake_size
+    if rough is not None:
+        ob["rough"] = rough
+    if role:
+        ob["role"] = role
+    return ob
+
+
+def rrect(x0, x1, z0, z1, r, y=0.0, seg=5):
+    """Rectangle arrondi dans le plan (x, z), face vers -y."""
+    pts = []
+    for cx, cz, a0 in ((x1 - r, z0 + r, -90), (x1 - r, z1 - r, 0),
+                       (x0 + r, z1 - r, 90), (x0 + r, z0 + r, 180)):
+        for i in range(seg + 1):
+            a = math.radians(a0 + 90 * i / seg)
+            pts.append(Vector((cx + r * math.cos(a), y, cz + r * math.sin(a))))
+    return pts
+
+
+def grid_rect(x0, x1, z0, z1, y_of_x, nu=1):
+    """Bande subdivisée en x, posée sur la surface y = y_of_x(x) (papier cintré)."""
+    xs = [x0 + (x1 - x0) * i / nu for i in range(nu + 1)]
+    return [[Vector((a, y_of_x(a), z0)), Vector((b, y_of_x(b), z0)),
+             Vector((b, y_of_x(b), z1)), Vector((a, y_of_x(a), z1))]
+            for a, b in zip(xs[:-1], xs[1:])]
+
+
 # ----------------------------------------------------------------------- materials
 
 def paper_material(name, base, *, rough=0.9, tone_var=0.10, fiber=1.0, bump=0.35,
