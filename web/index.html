@@ -26,19 +26,21 @@
     <p class="lead">Faites défiler pour tourner les pages.</p>
   </header>
 
-  <main>
-    <section class="scrolly" id="etape-1" aria-labelledby="t-enqueter">
-      <div class="stage">
-        <figure class="stage-figure">
-          <img class="poster" src="assets/enqueter_poster.webp" alt="" width="720" height="1280">
-          <canvas class="gl" aria-hidden="true"></canvas>
-          <figcaption class="sr-only">
-            Illustration : un livre pop-up en papier s'ouvre la nuit. Un hangar en carton gris
-            se déplie sous une lune découpée dans la page ; sa porte s'entrouvre sur une lumière orange.
-          </figcaption>
-        </figure>
-      </div>
+  <!-- Scène fixe partagée : une seule toile WebGL, l'étape active s'y dessine -->
+  <div class="stage" aria-hidden="true">
+    <img class="poster" src="assets/enqueter_poster.webp" alt="" width="720" height="1280">
+    <canvas class="gl"></canvas>
+  </div>
 
+  <main>
+    <section class="scrolly" data-step="enqueter" id="etape-1" aria-labelledby="t-enqueter">
+      <figure class="fallback">
+        <img src="assets/enqueter_poster.webp" alt="" width="720" height="1280" loading="lazy">
+        <figcaption class="sr-only">
+          Illustration : un livre pop-up en papier s'ouvre la nuit. Un hangar en carton gris
+          se déplie sous une lune découpée dans la page ; sa porte s'entrouvre sur une lumière orange.
+        </figcaption>
+      </figure>
       <div class="steps">
         <article class="step">
           <p class="kicker">Étape 1 sur 5</p>
@@ -55,9 +57,33 @@
       </div>
     </section>
 
+    <section class="scrolly" data-step="reveler" id="etape-2" aria-labelledby="t-reveler">
+      <figure class="fallback">
+        <img src="assets/reveler_poster.webp" alt="" width="720" height="1280" loading="lazy">
+        <figcaption class="sr-only">
+          Illustration : à l'aube, un soleil en papier monte derrière le livre ouvert. Une une de
+          journal, un téléviseur et des téléphones en carton se dressent ; les écrans s'allument.
+        </figcaption>
+      </figure>
+      <div class="steps">
+        <article class="step">
+          <p class="kicker">Étape 2 sur 5</p>
+          <h2 id="t-reveler">Révéler</h2>
+          <p>Mettre les images sous les yeux de tous.</p>
+        </article>
+        <article class="step">
+          <p>Les images sont vérifiées, puis publiées avec la presse. Ce qui était caché devient
+            public, et impossible à ignorer.</p>
+        </article>
+        <article class="step">
+          <p>[à compléter : une de presse ou reportage TV qui a relayé l'enquête, avec sa source]</p>
+        </article>
+      </div>
+    </section>
+
     <section class="next" id="fin" aria-labelledby="t-next">
-      <p class="kicker">Étape 2 sur 5</p>
-      <h2 id="t-next">Révéler</h2>
+      <p class="kicker">Étape 3 sur 5</p>
+      <h2 id="t-next">Mobiliser</h2>
       <p>[à compléter]</p>
     </section>
   </main>

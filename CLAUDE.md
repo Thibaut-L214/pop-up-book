@@ -28,8 +28,17 @@ tools/             outils de dev (serveur sans cache)
 build/             fichiers intermédiaires (bake), ignoré par git
 ```
 
-Image de repli de la page (`web/assets/enqueter_poster.webp`), tirée du meilleur rendu Cycles :
-`magick renders/enqueter_v3.png -resize 720x1280 -quality 78 web/assets/enqueter_poster.webp`
+Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meilleur rendu Cycles :
+`magick renders/<etape>_vN.png -resize 720x1280 -quality 78 web/assets/<etape>_poster.webp`
+
+## Étapes
+
+| Étape | Script | Meilleur rendu | Ambiance |
+|---|---|---|---|
+| 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v3.png` | nuit, lune découpée, hangar, porte entrouverte |
+| 2 Révéler | `build_reveler.py` | `renders/reveler_v3.png` | aube, soleil de papier, une, télé, téléphones |
+
+`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
 
 ## Commandes
 
@@ -42,20 +51,18 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 Rendu d'une étape (construit la scène, sauve le `.blend`, rend le PNG) :
 
 ```bash
-$BLENDER -b -P blender/scripts/build_enqueter.py -- --out renders/enqueter_v1.png
+$BLENDER -b -P blender/scripts/build_reveler.py -- --out renders/reveler_v4.png
 ```
 
-Options du script : `--samples N`, `--res-scale 0.5` (aperçu rapide), `--no-render` (sauve seulement le `.blend`).
+Options : `--samples N`, `--res-scale 0.5` (aperçu rapide), `--frame N` (1 = livre presque fermé, 120 = pose finale, défaut), `--no-render` (sauve seulement le `.blend`).
 
-Options : `--frame N` rend une image du dépliage (1 = livre presque fermé, 120 = pose finale, défaut).
-
-Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/bake/`, ignoré) :
+Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/bake/<etape>/`, ignoré) :
 
 ```bash
-$BLENDER -b blender/enqueter.blend -P blender/scripts/bake_export.py -- --out web/assets/enqueter.glb
+$BLENDER -b blender/reveler.blend -P blender/scripts/bake_export.py -- --out web/assets/reveler.glb
 ```
 
-Cuit par objet : couleur + normal map (fibres). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_enqueter.py --no-render`, puis `bake_export.py`.
+Cuit chaque mesh rendu : couleur + normal map (fibres). Propriétés personnalisées lues sur les objets : `bake_size` (sinon déduite de la taille), `rough`, `role` (`glow` = émissif réglé dans three.js). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_<etape>.py --no-render`, puis `bake_export.py`.
 
 Serveur local sans cache (port 8214, aussi déclaré dans `.claude/launch.json`) :
 
@@ -66,12 +73,14 @@ python3 tools/serve.py
 ## Page three.js (`web/`)
 
 - three.js 0.170 via importmap CDN, pas de build.
-- Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées). Timeline 24 fps, 120 images, reprise de `build_enqueter.py` (constantes `FPS`, `DOOR_LIGHT`, `MOON_ON` dans `main.js`).
-- Lumières recréées en JS (lune directionnelle avec ombres, fill froid, hémisphère, point chaud dans le hangar accroché à `InteriorWarmAnchor`).
-- Post : GTAO (desktop seulement), tilt-shift centré sur la porte, bloom, puis split-tone, vignettage et grain. `BokehPass` écarté : il noircissait l'image.
-- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `moon`, `fill`, `hemi`, `warm`, `tilt`, `exposure`.
-- Captures dans le panneau navigateur : forcer `opacity: 1` sur `canvas.gl`, car le fondu CSS reste figé quand le panneau est en arrière-plan. Masquer aussi `.poster`, l'image de repli tirée de `renders/`.
-- `prefers-reduced-motion` : la scène est affichée dépliée, sans animation.
+- Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver).
+- `src/steps.js` : une entrée par étape (GLB, image de repli, sujet de la mise au point, force du tilt-shift, lumières recréées en JS, effets pilotés par le temps). Les timings reprennent ceux du script Blender de l'étape.
+- `src/post.js` : GTAO (desktop seulement), tilt-shift centré sur le sujet, bloom, tone mapping AgX, puis contraste et saturation (équivalent du look AgX « Medium High Contrast » de Blender), split-tone, vignettage, grain. `BokehPass` écarté : il noircissait l'image.
+- Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées).
+- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `tilt`, `exposure` ; étape 1 : `moon`, `fill`, `hemi`, `warm` ; étape 2 : `key`, `fill`, `bounce`, `hemi`.
+- Captures dans le panneau navigateur : faire défiler jusqu'à la section, puis masquer `.stage .poster` (l'image de repli) et les `.step`.
+- Sans WebGL ni JS, chaque section montre son image fixe (`.fallback`).
+- `prefers-reduced-motion` : chaque scène est affichée dépliée, sans animation.
 
 ## Boucle de vérification
 

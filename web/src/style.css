@@ -51,27 +51,37 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 }
 .lead { color: var(--ink-soft); margin: 0; }
 
-/* Scrollytelling : la scène reste collée, les cartes défilent par-dessus */
-.scrolly { position: relative; }
-
+/* Scrollytelling : une scène fixe partagée (WebGL), les cartes défilent par-dessus.
+   Sans WebGL ni JS, chaque section montre son image fixe (.fallback), collée en haut. */
 .stage {
-  position: sticky; top: 0;
-  height: 100svh;
-  overflow: hidden;
+  position: fixed; inset: 0;
+  z-index: 0;
+  opacity: 0;
+  pointer-events: none;
 }
-.stage-figure { margin: 0; width: 100%; height: 100%; position: relative; }
 .poster, .gl {
   position: absolute; inset: 0;
   width: 100%; height: 100%;
   object-fit: cover;
   display: block;
 }
-.gl { opacity: 0; transition: opacity 0.8s ease; }
-.is-ready .gl { opacity: 1; }
+.gl { opacity: 0; }
+.stage.is-ready .gl { opacity: 1; }
+
+.intro, main { position: relative; z-index: 1; }
+
+.scrolly { position: relative; }
+.fallback {
+  position: sticky; top: 0;
+  height: 100svh;
+  margin: 0;
+}
+.fallback img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.has-gl .fallback img { visibility: hidden; }
 
 .steps {
   position: relative;
-  margin-top: -100svh;          /* les cartes passent sur la scène collée */
+  margin-top: -100svh;          /* les cartes passent sur la scène */
   padding: 0 1rem;
   pointer-events: none;
 }
@@ -108,6 +118,3 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   .step { justify-content: center; padding-bottom: 0; }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .gl { transition: none; }
-}

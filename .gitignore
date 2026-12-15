@@ -2,3 +2,4 @@ renders/
 .DS_Store
 *.blend1
 build/
+__pycache__/

@@ -1,8 +1,8 @@
 """Bake des matières procédurales + export GLB pour three.js.
 
-Usage (depuis la racine du dépôt, après build_enqueter.py) :
-    /Applications/Blender.app/Contents/MacOS/Blender -b blender/enqueter.blend \
-        -P blender/scripts/bake_export.py -- --out web/assets/enqueter.glb [--tex-scale 1.0]
+Usage (depuis la racine du dépôt, après build_<etape>.py --no-render) :
+    /Applications/Blender.app/Contents/MacOS/Blender -b blender/<etape>.blend \
+        -P blender/scripts/bake_export.py -- --out web/assets/<etape>.glb [--tex-scale 1.0]
 
 Ce qui est cuit, par objet : couleur (pass Diffuse/Color) et normal map tangente
 (fibres du papier en bump). Roughness constante par matière (sa variation est
@@ -21,31 +21,11 @@ import bpy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-# objet → (taille de texture, roughness, rôle spécial)
-BAKE = {
-    "SheetBottom": (2048, 0.9, None),
-    "SheetBack": (2048, 0.9, None),
-    "BlockBottom": (512, 0.92, None),
-    "BlockBack": (512, 0.92, None),
-    "CoverBottom": (512, 0.95, None),
-    "CoverBack": (512, 0.95, None),
-    "Vellum": (512, 0.6, "moon"),
-    "FrontWall": (1024, 0.92, None),
-    "BackWall": (512, 0.92, None),
-    "SideL": (512, 0.92, None),
-    "SideR": (512, 0.92, None),
-    "Roof": (1024, 0.9, None),
-    "Door": (512, 0.9, "door"),
-    "TabFrontL": (256, 0.85, None),
-    "TabFrontR": (256, 0.85, None),
-    "TabSideL": (256, 0.85, None),
-    "TabSideR": (256, 0.85, None),
-    "TalusBack": (1024, 0.8, None),
-    "TalusBackFoot": (256, 0.8, None),
-    "TalusFront": (1024, 0.75, None),
-    "TalusFrontFoot": (256, 0.75, None),
-}
-DROP = ("Table", "Spine", "SkyCutter")
+# Tout mesh rendu est cuit. Propriétés personnalisées lues sur l'objet (posées par
+# les scripts build_*) : bake_size (px), rough (roughness), role ("glow" = émissif).
+# Sans bake_size, la taille vient de la plus grande dimension de l'objet.
+SIZE_BY_DIM = ((0.15, 2048), (0.06, 1024), (0.02, 512), (0.0, 256))
+DROP = ("Table", "Spine")
 
 
 def parse_args():
@@ -53,7 +33,7 @@ def parse_args():
     p = argparse.ArgumentParser()
     p.add_argument("--out", default="web/assets/enqueter.glb")
     p.add_argument("--tex-scale", type=float, default=1.0)
-    p.add_argument("--cache", default="build/bake", help="PNG cuits (ignoré par git)")
+    p.add_argument("--cache", default="build/bake", help="PNG cuits (ignoré par git) ; un sous-dossier par .blend")
     return p.parse_args(argv)
 
 
@@ -123,7 +103,7 @@ def bake(ob, size, cache_dir):
 
 def export_material(ob, imgs, rough, role):
     """Matière glTF simple : Principled + baseColor + normal map. Rôles :
-    moon → emissive (le calque rétroéclairé), door → nommée pour three.js."""
+    glow → emissive (calque rétroéclairé, écran), réglé ensuite dans three.js."""
     mat = bpy.data.materials.new(f"M_{ob.name}")
     nt = mat.node_tree
     N, L = nt.nodes, nt.links
@@ -140,7 +120,7 @@ def export_material(ob, imgs, rough, role):
     L.new(nrm.outputs['Normal'], bsdf.inputs['Normal'])
     bsdf.inputs['Roughness'].default_value = rough
     bsdf.inputs['Specular IOR Level'].default_value = 0.35
-    if role == "moon":
+    if role == "glow":
         L.new(col.outputs['Color'], bsdf.inputs['Emission Color'])
         bsdf.inputs['Emission Strength'].default_value = 1.0
     L.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
@@ -151,7 +131,7 @@ def export_material(ob, imgs, rough, role):
 def main():
     args = parse_args()
     scene = bpy.context.scene
-    cache = abspath(args.cache)
+    cache = os.path.join(abspath(args.cache), os.path.splitext(os.path.basename(bpy.data.filepath))[0])
     os.makedirs(cache, exist_ok=True)
 
     # Pose de référence (dépliée) pour appliquer les Boolean au bon endroit
@@ -171,13 +151,14 @@ def main():
     scene.cycles.use_denoising = False
     scene.render.bake.margin_type = 'EXTEND'
 
-    # Modificateurs d'abord (le Boolean a besoin du cutter), puis on jette le décor
-    for name in BAKE:
-        apply_modifiers_and_unwrap(bpy.data.objects[name])
-    for name in DROP:
-        ob = bpy.data.objects.get(name)
-        if ob:
-            bpy.data.objects.remove(ob, do_unlink=True)
+    # Modificateurs d'abord (les Boolean ont besoin de leurs cutters), puis on jette
+    # le décor et tout ce qui n'est pas rendu (cutters)
+    todo = [o for o in scene.objects
+            if o.type == 'MESH' and not o.hide_render and o.name not in DROP]
+    for ob in todo:
+        apply_modifiers_and_unwrap(ob)
+    for ob in [o for o in scene.objects if o.type == 'MESH' and o not in todo]:
+        bpy.data.objects.remove(ob, do_unlink=True)
 
     # Lumières → empties nommés (three.js crée ses propres lumières, ancrées ici)
     for ob in [o for o in scene.objects if o.type == 'LIGHT']:
@@ -187,12 +168,12 @@ def main():
         anchor.matrix_world = ob.matrix_world.copy()
         bpy.data.objects.remove(ob, do_unlink=True)
 
-    for name, (size, rough, role) in BAKE.items():
-        ob = bpy.data.objects[name]
+    for ob in todo:
+        size = ob.get("bake_size") or next(px for d, px in SIZE_BY_DIM if max(ob.dimensions) >= d)
         sz = max(128, int(size * args.tex_scale))
-        print(f"[bake] {name} {sz}px", flush=True)
+        print(f"[bake] {ob.name} {sz}px", flush=True)
         imgs = bake(ob, sz, cache)
-        export_material(ob, imgs, rough, role)
+        export_material(ob, imgs, ob.get("rough", 0.9), ob.get("role"))
 
     out = abspath(args.out)
     os.makedirs(os.path.dirname(out), exist_ok=True)
