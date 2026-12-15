@@ -39,7 +39,7 @@ const FinishShader = {
     }`,
 };
 
-export function makePost(renderer, scene, camera, { lowPower, tilt = 4 }) {
+export function makePost(renderer, scene, camera, { lowPower, tilt = 4, bloom: bloomStrength = 0.25 }) {
   const composer = new EffectComposer(renderer);
   composer.addPass(new RenderPass(scene, camera));
 
@@ -58,7 +58,7 @@ export function makePost(renderer, scene, camera, { lowPower, tilt = 4 }) {
   composer.addPass(hTilt);
   composer.addPass(vTilt);
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.25, 0.4, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloomStrength, 0.4, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const finish = new ShaderPass(FinishShader);

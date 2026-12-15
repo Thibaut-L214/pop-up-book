@@ -264,6 +264,37 @@ export const STEPS = {
       return () => {};
     },
   },
+
+  // ---------------------------------------------------------------- Don : la page encore blanche
+  don: {
+    glb: 'assets/don.glb',
+    poster: 'assets/don_poster.webp',
+    focus: 'FocusPage',
+    tilt: 2,
+    endAt: 0.6,                    // le tracé est fini avant la carte du don
+    fadeOut: false,                // dernière section : la scène reste sous le bouton
+    bloom: 0.06,                   // la feuille blanche sous la lampe ne doit pas baver sur le tracé
+    background: 0x020306,
+    setup({ scene, params }) {
+      // La lampe de bureau de la couverture, rallumée ; nuit froide autour
+      const lamp = new THREE.SpotLight(0xffc48a, num(params, 'lamp', 4.5), 0, THREE.MathUtils.degToRad(19), 1.0, 2);
+      lamp.position.copy(b2t(-0.42, -0.40, 0.36));
+      lamp.target.position.copy(b2t(0.0, 0.0, 0.11));
+      lamp.castShadow = true;
+      lamp.shadow.mapSize.set(2048, 2048);
+      lamp.shadow.camera.near = 0.2;
+      lamp.shadow.camera.far = 1.5;
+      lamp.shadow.bias = -0.0002;
+      lamp.shadow.normalBias = 0.0004;
+      lamp.shadow.radius = 4;
+      const fill = new THREE.DirectionalLight(0x5c80f2, num(params, 'fill', 0.4));
+      fill.position.copy(b2t(0.30, -0.22, 0.30));
+      fill.target.position.copy(b2t(0, -0.05, 0.05));
+      scene.add(lamp, lamp.target, fill, fill.target,
+        new THREE.HemisphereLight(0x3550a0, 0x140c06, num(params, 'hemi', 0.25)));
+      return () => {};
+    },
+  },
 };
 
 function castShadow(light, half) {

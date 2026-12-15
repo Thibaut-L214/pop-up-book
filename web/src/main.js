@@ -87,7 +87,9 @@ function start() {
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
       const update = sec.step.setup({ scene, root: gltf.scene, params, camera, stage });
-      const post = makePost(renderer, scene, camera, { lowPower, tilt: Number(params.get('tilt') ?? sec.step.tilt) });
+      const post = makePost(renderer, scene, camera, {
+        lowPower, tilt: Number(params.get('tilt') ?? sec.step.tilt), bloom: sec.step.bloom,
+      });
       sec.view = {
         scene, camera, seek, update, post,
         baseFov: camera.fov,
@@ -150,7 +152,8 @@ function start() {
 
     const p = progress(sec);
     // fondu d'entrée et de sortie aux bords de la section
-    stage.style.opacity = Math.min(smoothstep(0, 0.05, p + 0.05), 1 - smoothstep(0.93, 1, p));
+    const fadeOut = sec.step.fadeOut === false ? 0 : smoothstep(0.93, 1, p);   // la page don reste
+    stage.style.opacity = Math.min(smoothstep(0, 0.05, p + 0.05), 1 - fadeOut);
 
     const v = sec.view;
     stage.classList.toggle('is-ready', !!v);

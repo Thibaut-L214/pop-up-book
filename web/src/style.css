@@ -183,7 +183,17 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 
 /* Page don : seul endroit où l'orange #ff6028 est employé (texte #201f22 : 5,4:1) */
-.chapter-don { border-top: 12px solid var(--don); }
+.scrolly-don { border-bottom: 12px solid var(--don); }
+/* Dernière carte : la scène reste derrière jusqu'au bout (fadeOut: false dans steps.js) */
+.step-don { min-height: 100svh; }
+.don-card {
+  max-width: 32rem;
+  display: flex; flex-direction: column; gap: 1rem;
+  padding: 1.25rem 1.1rem;
+  background: var(--card);
+  border-radius: 4px;
+}
+.step .don-card p { margin: 0; padding: 0; background: none; }
 .btn-don {
   display: inline-block;
   min-height: 44px;

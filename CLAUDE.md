@@ -42,6 +42,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | 3 Mobiliser | `build_mobiliser.py` | `renders/mobiliser_v2.png` | plein jour, foule en trois rangs, pancartes, pétitions qui s'envolent |
 | 4 Négocier | `build_negocier.py` | `renders/negocier_v2.png` | lumière de bureau, trois tours, face à face, bulles, engagement scellé |
 | 5 Changer la loi | `build_legiferer.py` | `renders/legiferer_v1.png` | plein midi, hémicycle de quatre gradins, tribune, texte voté qui se déroule et se scelle, rayons |
+| Don | `build_don.py` | `renders/don_v3.png` | la lampe de la couverture rallumée, page blanche, prochaine pièce en pointillés (cochon), ciseaux #ff6028 (seule page autorisée), marque-pages |
 
 `blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
 
@@ -81,7 +82,7 @@ python3 tools/serve.py
 
 - three.js 0.170 via importmap CDN, pas de build.
 - Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver).
-- Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section.
+- Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section. Options par étape dans `steps.js` : `tilt`, `bloom` (force du halo, à baisser sous une forte lumière blanche), `endAt`, `still`, `fadeOut: false` (dernière section : la scène reste sous le bouton de don).
 - Hauteur d'écran : `stage.clientHeight`, jamais `innerHeight`.
 - `src/steps.js` : une entrée par étape (GLB, image de repli, sujet de la mise au point, force du tilt-shift, lumières recréées en JS, effets pilotés par le temps). Les timings reprennent ceux du script Blender de l'étape.
 - `src/post.js` : GTAO (desktop seulement), tilt-shift centré sur le sujet, bloom, tone mapping AgX, puis contraste et saturation (équivalent du look AgX « Medium High Contrast » de Blender), split-tone, vignettage, grain. `BokehPass` écarté : il noircissait l'image.
