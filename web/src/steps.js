@@ -240,6 +240,30 @@ export const STEPS = {
       return () => {};
     },
   },
+
+  // ---------------------------------------------------------------- 5. Changer la loi : plein midi
+  legiferer: {
+    glb: 'assets/legiferer.glb',
+    poster: 'assets/legiferer_poster.webp',
+    focus: 'FocusHemicycle',
+    tilt: 2.2,
+    background: 0x2d2c2b,
+    setup({ scene, params }) {
+      const target = b2t(0, -0.05, 0.05);
+      // Soleil chaud depuis l'avant-gauche, haut : ombres des gradins sur la page
+      const sun = new THREE.DirectionalLight(0xffeccc, num(params, 'sun', 4));
+      sun.position.copy(target).addScaledVector(b2t(0.50, 0.45, -0.74).normalize(), -0.6);
+      sun.target.position.copy(target);
+      castShadow(sun, 0.25);
+      sun.shadow.radius = 5;
+      const fill = new THREE.DirectionalLight(0xdce6ff, num(params, 'fill', 1.1));
+      fill.position.copy(b2t(0.12, -0.30, 0.36));
+      fill.target.position.copy(target);
+      scene.add(sun, sun.target, fill, fill.target,
+        new THREE.HemisphereLight(0xe8ecf5, 0x6a5030, num(params, 'hemi', 0.7)));
+      return () => {};
+    },
+  },
 };
 
 function castShadow(light, half) {
