@@ -25,6 +25,7 @@ refs/              images de référence (vrais livres pop-up, étalonnage)
 renders/           sorties PNG (ignoré par git)
 web/               page three.js (index.html, src/, assets/)
 tools/             outils de dev (serveur sans cache)
+docs/              textes et sources à valider (textes-sources.md)
 build/             fichiers intermédiaires (bake), ignoré par git
 ```
 
@@ -89,6 +90,7 @@ Chaque changement visuel = un rendu PNG dans `renders/`, **lu avec Read**, puis 
 ## Règles de contenu
 
 - Aucun chiffre ni fait non sourcé : placeholder `[à compléter]`.
+- Textes de la page : temporaires, à valider par L214. Chaque exemple cite sa source dans la page et dans `docs/textes-sources.md` (statut Vérifié / Déclaratif).
 - Aucune imagerie choquante.
 - RGAA ; contraste 4.5:1.
 - Mobile first.

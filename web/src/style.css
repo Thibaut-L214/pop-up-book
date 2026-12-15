@@ -106,10 +106,57 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
 }
 
-.next {
-  min-height: 70svh;
+/* Étapes sans scène 3D pour l'instant, et page don */
+.chapter {
+  min-height: 90svh;
+  display: flex; flex-direction: column; justify-content: center; gap: 1rem;
   padding: 4rem 1.25rem;
+  max-width: 36rem;
 }
+.chapter h2, .chapter p { margin: 0; }
+@media (min-width: 900px) { .chapter { padding: 6rem 4vw; } }
+
+/* Encadré « Exemple » sourcé */
+.example {
+  max-width: 32rem;
+  padding: 1rem 1.1rem;
+  background: var(--card);
+  border: 1.5px dashed #6f6f72;
+  border-radius: 4px;
+}
+.step .example p { padding: 0; background: none; }
+.example p { margin: 0 0 0.5rem; }
+.example .example-label {
+  font-size: 0.875rem; font-weight: 700;
+  letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.example .sources { margin: 0; display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.source {
+  font-size: 0.9375rem;
+  color: var(--ink-soft);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+}
+.source:hover, .source:focus-visible { color: var(--ink); }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+/* Page don : seul endroit où l'orange #ff6028 est employé (texte #201f22 : 5,4:1) */
+.chapter-don { border-top: 12px solid var(--don); }
+.btn-don {
+  display: inline-block;
+  min-height: 44px;
+  padding: 0.75rem 1.5rem;
+  background: var(--don);
+  color: #201f22;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  border-radius: 4px;
+}
+.btn-don:hover { background: #ff7a4a; }
+.note { font-size: 0.9375rem; color: var(--ink-soft); }
 
 .noscript { padding: 1rem; }
 
