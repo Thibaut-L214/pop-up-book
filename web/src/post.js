@@ -39,13 +39,17 @@ const FinishShader = {
     }`,
 };
 
-export function makePost(renderer, scene, camera, { lowPower, tilt = 4, bloom: bloomStrength = 0.25 }) {
+// Une seule chaîne partagée par toutes les étapes : chaque étape y branche sa scène et sa
+// caméra (RenderPass et GTAOPass les relisent à chaque rendu). Une chaîne par étape gardait
+// en mémoire GPU sept jeux de cibles plein écran.
+export function makePost(renderer, { lowPower, frozenGrain = false }) {
   const composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
+  const renderPass = new RenderPass(null, null);
+  composer.addPass(renderPass);
 
   let gtao = null;
   if (!lowPower) {
-    gtao = new GTAOPass(scene, camera, 1, 1);
+    gtao = new GTAOPass(null, new THREE.PerspectiveCamera(), 1, 1);
     gtao.updateGtaoMaterial({ radius: 0.012, distanceExponent: 1.5, thickness: 0.004, scale: 1.0, samples: 16 });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 16 });
     composer.addPass(gtao);
@@ -58,24 +62,38 @@ export function makePost(renderer, scene, camera, { lowPower, tilt = 4, bloom: b
   composer.addPass(hTilt);
   composer.addPass(vTilt);
 
-  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), bloomStrength, 0.4, 0.9);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.25, 0.4, 0.9);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const finish = new ShaderPass(FinishShader);
   composer.addPass(finish);
 
+  let tilt = 4;
+  let w = 1, h = 1, pr = 1;
+  const applyTilt = () => {
+    hTilt.uniforms.h.value = tilt / (w * pr);
+    vTilt.uniforms.v.value = tilt / (h * pr);
+  };
+
   return {
     composer, gtao, bloom,
-    setSize(w, h, pr) {
+    setSize(width, height, pixelRatio) {
+      w = width; h = height; pr = pixelRatio;
+      composer.setPixelRatio(pr);
       composer.setSize(w, h);
       finish.uniforms.uRes.value.set(w * pr, h * pr);
-      hTilt.uniforms.h.value = tilt / (w * pr);
-      vTilt.uniforms.v.value = tilt / (h * pr);
+      applyTilt();
     },
-    render(dt, focusY01) {
+    // scène et réglages de l'étape à dessiner
+    render(dt, focusY01, { scene, camera, tilt: stepTilt = 4, bloom: bloomStrength = 0.25 }) {
+      renderPass.scene = scene;
+      renderPass.camera = camera;
+      if (gtao) { gtao.scene = scene; gtao.camera = camera; }
+      bloom.strength = bloomStrength;
+      if (stepTilt !== tilt) { tilt = stepTilt; applyTilt(); }
       hTilt.uniforms.r.value = focusY01;
       vTilt.uniforms.r.value = focusY01;
-      finish.uniforms.uTime.value += dt;
+      if (!frozenGrain) finish.uniforms.uTime.value += dt;   // grain figé si mouvement réduit
       composer.render(dt);
     },
   };

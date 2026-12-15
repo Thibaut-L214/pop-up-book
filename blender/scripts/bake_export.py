@@ -7,7 +7,7 @@ Usage (depuis la racine du dépôt, après build_<etape>.py --no-render) :
 Ce qui est cuit, par objet : couleur (pass Diffuse/Color) et normal map tangente
 (fibres du papier en bump). Roughness constante par matière (sa variation est
 négligeable). La lumière n'est PAS cuite : les pièces bougent pendant le dépliage,
-three.js éclaire en temps réel (ombres, GTAO, bokeh, bloom, grain).
+three.js éclaire en temps réel (ombres, GTAO, tilt-shift, bloom, grain).
 
 Le .blend source n'est jamais réécrit : le script travaille en mémoire.
 """

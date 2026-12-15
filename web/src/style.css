@@ -142,10 +142,15 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   background: var(--card);
   border-radius: 4px;
 }
+/* Titres sur la scène 3D : même fond que les cartes, le contraste ne dépend pas du décor */
 .step h2, .step .kicker {
-  padding: 0 1.1rem;
-  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9);
+  width: fit-content;
+  padding: 0.35rem 1.1rem;
+  background: var(--card);
+  border-radius: 4px;
 }
+.step .kicker { margin: 0; padding-bottom: 0.1rem; border-radius: 4px 4px 0 0; }
+.step .kicker + h2 { border-top-left-radius: 0; }
 
 /* Étapes sans scène 3D pour l'instant, et page don */
 .chapter {

@@ -40,10 +40,10 @@ Statut : **[Vérifié]** = phrase lue sur la source. **[Déclaratif]** = chiffre
 
 > Face à la pression, marques et enseignes s'engagent à changer leurs pratiques. Ensuite, on vérifie qu'elles tiennent parole.
 
-**Exemple :** Le 17 juillet 2025, le groupe LDC s'engage à respecter les critères de l'European Chicken Commitment d'ici 2028. L214 suivra la mise en œuvre jusqu'à cette échéance.
+**Exemple :** Le 17 juillet 2025, le groupe LDC s'engage à respecter les critères de l'European Chicken Commitment d'ici 2028. [à compléter]
 
 - [Vérifié] Reporterre : décision « le 17 juillet » 2025, engagement « d'ici 2028 », LDC « détient les marques de poulets Le Gaulois et Maître CoQ ».
-- [Déclaratif] Suivi par L214 jusqu'en 2028 : annoncé par L214 (cité dans les résultats de recherche, communiqué non relu directement). À confirmer.
+- [Déclaratif] Suivi par L214 jusqu'en 2028 : annoncé par L214 (cité dans les résultats de recherche, communiqué non relu directement). Retiré de la page (« [à compléter] ») tant que le communiqué n'est pas relu ; phrase d'origine : « L214 suivra la mise en œuvre jusqu'à cette échéance. »
 
 Alternative possible : Monoprix, qui retire de ses rayons tous les œufs de poules en cage le 11 avril 2016, après des campagnes de L214 (source secondaire : economiematin.fr ; à vérifier sur une source primaire).
 

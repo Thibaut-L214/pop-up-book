@@ -36,7 +36,8 @@ if (renderer) start();
 else document.documentElement.classList.add('no-gl');
 
 function start() {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.5 : 2));
+  const pixelRatio = () => Math.min(devicePixelRatio, lowPower ? 1.5 : 2);
+  renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = Number(params.get('exposure') ?? 1.0);
@@ -46,6 +47,7 @@ function start() {
 
   const loader = new GLTFLoader();
   const maxAniso = renderer.capabilities.getMaxAnisotropy();
+  const post = makePost(renderer, { lowPower, frozenGrain: reducedMotion });
 
   // Chargement différé : une étape se charge quand elle approche de l'écran
   const io = new IntersectionObserver((entries) => {
@@ -65,7 +67,8 @@ function start() {
         o.castShadow = true;
         o.receiveShadow = true;
         if (o.material.map) o.material.map.anisotropy = maxAniso;
-        if (o.material.normalMap) o.material.normalScale.set(1.2, 1.2);
+        // sans tangentes, GLTFLoader inverse normalScale.y : on garde ce signe
+        if (o.material.normalMap) o.material.normalScale.multiplyScalar(1.2);
       });
 
       // Table sombre sous le livre
@@ -87,11 +90,9 @@ function start() {
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
       const update = sec.step.setup({ scene, root: gltf.scene, params, camera, stage });
-      const post = makePost(renderer, scene, camera, {
-        lowPower, tilt: Number(params.get('tilt') ?? sec.step.tilt), bloom: sec.step.bloom,
-      });
       sec.view = {
-        scene, camera, seek, update, post,
+        scene, camera, seek, update,
+        look: { scene, camera, tilt: Number(params.get('tilt') ?? sec.step.tilt), bloom: sec.step.bloom },
         baseFov: camera.fov,
         focus: gltf.scene.getObjectByName(sec.step.focus),
       };
@@ -111,10 +112,12 @@ function start() {
       ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(v.baseFov) / 2) * baseAspect / v.camera.aspect))
       : v.baseFov;
     v.camera.updateProjectionMatrix();
-    v.post.setSize(w, h, renderer.getPixelRatio());
   }
   function resize() {
+    // devicePixelRatio change quand la fenêtre passe d'un écran à l'autre
+    renderer.setPixelRatio(pixelRatio());
     renderer.setSize(stage.clientWidth, stage.clientHeight, false);
+    post.setSize(stage.clientWidth, stage.clientHeight, renderer.getPixelRatio());
     sections.forEach((s) => s.view && resizeView(s.view));
   }
   addEventListener('resize', resize);
@@ -125,8 +128,7 @@ function start() {
   // d'adresse mobile et ne correspond pas toujours aux unités svh de la mise en page.
   const vh = () => stage.clientHeight;
   // progress : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
-  function progress(sec) {
-    const r = sec.el.getBoundingClientRect();
+  function progress(r) {
     return Math.min(1, Math.max(0, -r.top / (r.height - vh())));
   }
   function activeSection() {
@@ -150,10 +152,13 @@ function start() {
     }
     if (!sec) { stage.style.opacity = 0; return; }
 
-    const p = progress(sec);
-    // fondu d'entrée et de sortie aux bords de la section
+    const r = sec.el.getBoundingClientRect();
+    const p = progress(r);
+    // fondu d'entrée (le haut de la section monte du milieu de l'écran jusqu'en haut ;
+    // la couverture, déjà en haut au chargement, est pleine) et fondu de sortie
+    const fadeIn = smoothstep(vh() / 2, 0, r.top);
     const fadeOut = sec.step.fadeOut === false ? 0 : smoothstep(0.93, 1, p);   // la page don reste
-    stage.style.opacity = Math.min(smoothstep(0, 0.05, p + 0.05), 1 - fadeOut);
+    stage.style.opacity = Math.min(fadeIn, 1 - fadeOut);
 
     const v = sec.view;
     stage.classList.toggle('is-ready', !!v);
@@ -166,11 +171,13 @@ function start() {
     sec.current += (target01 - sec.current) * k;
     const t = sec.current * T_END;
     v.seek(t);
+    // caméra animée : matrices à jour avant les projections (sujet, titre HTML)
+    v.scene.updateMatrixWorld();
     v.update(t);
 
     v.focus.getWorldPosition(focusPos).project(v.camera);
-    v.post.render(dt, (focusPos.y + 1) / 2);
+    post.render(dt, (focusPos.y + 1) / 2, v.look);
   }
   frame();
-  window.__popup = { renderer, sections };
+  window.__popup = { renderer, sections, post };
 }

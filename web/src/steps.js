@@ -62,15 +62,19 @@ export const STEPS = {
       const items = [...overlay.querySelectorAll('.cover-nav li')];
       const center = root.getObjectByName('CoverCenter');
       const tabs = items.map((_, i) => root.getObjectByName(`TabAnchor${i}`));
+      const nav = overlay.querySelector('.cover-nav');
       const v = new THREE.Vector3();
+      let w = 1, h = 1;                // taille de la scène, lue une fois par image (avant les écritures)
       const place = (el, obj) => {
         obj.getWorldPosition(v).project(camera);
-        el.style.setProperty('--x', `${((v.x + 1) / 2) * stage.clientWidth}px`);
-        el.style.setProperty('--y', `${((1 - v.y) / 2) * stage.clientHeight}px`);
+        el.style.setProperty('--x', `${((v.x + 1) / 2) * w}px`);
+        el.style.setProperty('--y', `${((1 - v.y) / 2) * h}px`);
       };
-      const fade = (el, o) => {
+      // interactive : liens masqués aussi pour le clavier (hors de l'ordre de tabulation) ;
+      // le titre ne fait que s'effacer, le <h1> reste lisible par les lecteurs d'écran
+      const fade = (el, o, interactive = false) => {
         el.style.opacity = o;
-        el.style.visibility = o < 0.02 ? 'hidden' : 'visible';   // hors de l'ordre de tabulation
+        if (interactive) el.style.visibility = o < 0.02 ? 'hidden' : 'visible';
       };
 
       return (t) => {
@@ -81,10 +85,12 @@ export const STEPS = {
         fill.intensity = num(params, 'fill', 1.9) * (0.25 + 0.75 * night);
         hemi.intensity = num(params, 'hemi', 0.5) * (0.25 + 0.75 * night);
 
+        w = stage.clientWidth;
+        h = stage.clientHeight;
         place(title, center);
         items.forEach((li, i) => place(li, tabs[i]));
         fade(title, 1 - smoothstep(f(22), f(42), t));
-        fade(overlay.querySelector('.cover-nav'), 1 - smoothstep(f(18), f(34), t));
+        fade(nav, 1 - smoothstep(f(18), f(34), t), true);
         fade(hint, 1 - smoothstep(f(4), f(16), t));
       };
     },

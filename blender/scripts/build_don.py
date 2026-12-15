@@ -51,7 +51,7 @@ def step_materials():
                    fiber_scale=1100, flecks=0.05, translucency=0.08, sss=0.03),
         'ink': P("DashInk", (0.06, 0.058, 0.064), rough=0.7, tone_var=0.06, bump=0.1,
                  translucency=0.0, sss=0.0),                         # #454447
-        'orange': P("ScissorsOrange", (0.62, 0.055, 0.008), rough=0.82, tone_var=0.06, bump=0.4,
+        'orange': P("ScissorsOrange", (1.0, 0.117, 0.021), rough=0.82, tone_var=0.06, bump=0.4,
                     translucency=0.04, sss=0.0),                     # #ff6028 (don)
         'rivet': P("Rivet", (0.02, 0.02, 0.022), rough=0.5, tone_var=0.05, bump=0.1,
                    translucency=0.0, sss=0.0),

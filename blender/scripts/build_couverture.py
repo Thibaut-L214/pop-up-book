@@ -48,7 +48,7 @@ TABS = (  # x, hauteur dans la tranche, dépassement, couleur linéaire
 )
 
 CAM_START = dict(loc=(0.05, -0.96, 0.74), target=(0.0, -0.118, 0.0))
-CAM_END = dict(loc=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.074))   # = build_enqueter
+CAM_END = dict(loc=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.070))   # = build_enqueter
 
 
 # ------------------------------------------------------------------------- helpers
