@@ -196,7 +196,7 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 
 /* Page don : seul endroit où l'orange #ff6028 est employé (texte #201f22 : 5,4:1) */
 .scrolly-don { border-bottom: 12px solid var(--don); }
-/* Dernière carte : la scène reste derrière jusqu'au bout (main.js n'efface pas la dernière section) */
+/* Dernière carte : la scène reste derrière jusqu’au bout */
 .step-don { min-height: 100svh; }
 .don-card {
   max-width: 32rem;

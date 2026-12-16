@@ -44,6 +44,18 @@ def expected_names(block, tabs):
     return names
 
 
+# Objets du livre que le tourne-page (main.js) fait tourner, masque ou réaffiche
+TURN_NAMES = {"BackPagePivot", "SheetBack", "BlockBack", "CoverBack",
+              "SheetBottom", "BlockBottom", "CoverBottom"}
+
+
+def rotates(gltf, node_name):
+    """Une animation du GLB fait-elle tourner le nœud node_name ?"""
+    index = next((i for i, n in enumerate(gltf.get("nodes", [])) if n.get("name") == node_name), None)
+    return any(ch["target"].get("node") == index and ch["target"]["path"] == "rotation"
+               for a in gltf.get("animations", []) for ch in a["channels"])
+
+
 def main():
     html = read("index.html")
     sections = re.findall(r'data-step="(\w+)"', html)
@@ -71,7 +83,12 @@ def main():
         if not gltf.get("animations"):
             errors.append(f"{name} : GLB sans animation")
         nodes = {n.get("name") for n in gltf.get("nodes", [])}
-        for missing in sorted(expected_names(blocks[name], tabs) - nodes):
+        expected = expected_names(blocks[name], tabs)
+        if name != sections[0]:          # toutes les étapes tournent la page, sauf la couverture
+            expected |= TURN_NAMES
+            if not rotates(gltf, "BackPagePivot"):
+                errors.append(f"{name} : BackPagePivot sans piste de rotation (tourne-page)")
+        for missing in sorted(expected - nodes):
             errors.append(f"{name} : objet « {missing} » absent du GLB")
 
     for e in errors:

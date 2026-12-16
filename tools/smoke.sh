@@ -22,3 +22,4 @@ for script in blender/scripts/build_*.py; do
   fi
 done
 python3 tools/check_assets.py
+node --test 'web/test/*.test.js'

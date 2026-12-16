@@ -1,9 +1,10 @@
 // Post-traitement d'une étape : GTAO (desktop), tilt-shift centré sur le sujet,
 // bloom, tone mapping, puis finition film (split-tone, vignettage, grain).
+// Pendant un tourne-page, deux scènes sont dessinées dans la même image (ScenesPass).
 
 import * as THREE from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { Pass } from 'three/addons/postprocessing/Pass.js';
 import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
@@ -38,16 +39,44 @@ const FinishShader = {
     }`,
 };
 
+// Dessine une ou plusieurs scènes avec la même caméra et un seul tampon de profondeur :
+// la première efface avec la couleur de fond donnée, les suivantes sont dessinées par-dessus,
+// sans fond ni effacement. Chaque scène garde ses lumières ; les ombres de chacune sont
+// recalculées (le renderer ne les recalcule qu'une fois par needsUpdate).
+class ScenesPass extends Pass {
+  constructor() {
+    super();
+    this.needsSwap = false;
+    this.scenes = [];
+    this.camera = null;
+    this.background = new THREE.Color();
+  }
+
+  render(renderer, writeBuffer, readBuffer) {
+    const autoClear = renderer.autoClear;
+    renderer.autoClear = false;
+    renderer.setRenderTarget(this.renderToScreen ? null : readBuffer);
+    this.scenes.forEach((scene, i) => {
+      const background = scene.background;
+      scene.background = i === 0 ? this.background : null;   // une couleur force l'effacement
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, this.camera);
+      scene.background = background;
+    });
+    renderer.autoClear = autoClear;
+  }
+}
+
 // Une seule chaîne partagée par toutes les étapes : chaque étape y branche sa scène et sa
-// caméra (RenderPass et GTAOPass les relisent à chaque rendu). Une chaîne par étape gardait
+// caméra (ScenesPass et GTAOPass les relisent à chaque rendu). Une chaîne par étape gardait
 // en mémoire GPU sept jeux de cibles plein écran.
 // La finition (grain) est dessinée à part, depuis la sortie de la chaîne : quand l'image ne
 // change pas, elle seule est redessinée.
 export function makePost(renderer, { lowPower, frozenGrain = false }) {
   const composer = new EffectComposer(renderer);
   composer.renderToScreen = false;      // sortie dans composer.readBuffer
-  const renderPass = new RenderPass(null, null);
-  composer.addPass(renderPass);
+  const scenesPass = new ScenesPass();
+  composer.addPass(scenesPass);
 
   let gtao = null;
   if (!lowPower) {
@@ -83,11 +112,19 @@ export function makePost(renderer, { lowPower, frozenGrain = false }) {
       composer.setSize(w, h);
       finish.uniforms.uRes.value.set(w * pr, h * pr);
     },
-    // scène et réglages de l'étape à dessiner
-    render(dt, focusY01, { scene, camera, tilt, bloom: strength }) {
-      renderPass.scene = scene;
-      renderPass.camera = camera;
-      if (gtao) { gtao.scene = scene; gtao.camera = camera; }
+    // scènes et réglages à dessiner : scenes (une, deux pendant un tour), background
+    // (couleur de fond), ao (intensité du GTAO, 0 = coupé) et aoScene (la seule scène
+    // qu'il voit)
+    render(dt, focusY01, { scenes, camera, tilt, bloom: strength, background, ao = 1, aoScene = scenes[0] }) {
+      scenesPass.scenes = scenes;
+      scenesPass.camera = camera;
+      scenesPass.background.copy(background);
+      if (gtao) {
+        gtao.enabled = ao > 0;
+        gtao.blendIntensity = ao;
+        gtao.scene = aoScene;
+        gtao.camera = camera;
+      }
       bloom.strength = strength;
       hTilt.uniforms.h.value = tilt / (w * pr);
       vTilt.uniforms.v.value = tilt / (h * pr);

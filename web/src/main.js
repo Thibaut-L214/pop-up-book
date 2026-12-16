@@ -1,19 +1,38 @@
 // Livre pop-up : une scène three.js par étape, un seul renderer sur une scène fixe.
 // Chaque section .scrolly[data-step] pilote le dépliage de son GLB par le scroll ;
 // la section qui couvre le milieu de l'écran est l'étape active.
+// Entre deux étapes (sauf à la sortie de la couverture), la page se tourne : la page du
+// fond de l'étape sortante bascule vers le lecteur et devient, au verso, la page du bas de
+// l'étape entrante (voir turn.js). Les deux scènes sont alors dessinées ensemble.
 
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePost } from './post.js';
-import { STEPS, T_END, smoothstep, num } from './steps.js';
+import { STEPS, T_END, num } from './steps.js';
+import { backCurve, turnState, TURN } from './turn.js';
 
 const params = new URLSearchParams(location.search);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const forced = params.has('t') ? Number(params.get('t')) : null;   // ?t=0..1 pour les captures
+// ?turn=<etape-sortante>:<s> fige le tour qui part de cette étape à la progression s
+const forcedTurn = params.get('turn')?.match(/^(\w+):([\d.]+)$/);
 
 // Réglages d'une étape absents de steps.js : pose sans animation (still), part de la
 // section où l'animation finit (endAt), force du halo (bloom)
 const DEFAULTS = { still: 1, endAt: 0.75, bloom: 0.25 };
+
+// Tourne-page sur petit écran ou machine modeste : à couper si la fluidité y tombe
+// sous ~30 images/s (mesure dans tasks/2026-12-16-tourne-page/decisions.md)
+const TURN_ON_LOW_POWER = true;
+// Le verso (page du bas de l'étape entrante) est décalé derrière le recto de TURN_GAP :
+// la feuille de surface du recto (SHEET_T = 0,4 mm, popup_common.py), le calque collé à son
+// dos (lune d'Enquêter, à 0,6 mm) puis le verso et sa propre feuille
+const SHEET_T = 0.0004;
+const TURN_GAP = 0.0012;
+// Normale du recto au repos (vers le lecteur) : la page du fond dépasse la verticale de
+// TURN.flat − 90° = 10° (BACK_TILT, popup_common.py)
+const BACK_TILT = TURN.flat - Math.PI / 2;
+const PARKED = 1e3;       // constante d'un plan de coupe qui ne coupe rien
 
 const stage = document.querySelector('.stage');
 const canvas = stage.querySelector('canvas.gl');
@@ -21,20 +40,22 @@ const poster = stage.querySelector('.poster');
 // Taille de la scène fixe, jamais innerWidth/innerHeight (barre d'adresse mobile)
 const small = Math.min(stage.clientWidth, stage.clientHeight) < 700;
 const lowPower = small || (navigator.hardwareConcurrency || 4) <= 4;
+const turnsOn = !reducedMotion && (TURN_ON_LOW_POWER || !lowPower);
 
-const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) => {
+const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el, i) => {
   const name = el.dataset.step;
   const step = { ...DEFAULTS, ...STEPS[name] };
   return {
     el, name, step,
+    // étape entrée par un tourne-page : la couverture et l'étape 1 n'en ont pas
+    turnedIn: i >= 2,
     view: null,          // scène chargée
     loading: null,
     gen: 0,              // incrémenté au déchargement : un chargement en cours devient caduc
     failedAt: -Infinity, // dernier échec de chargement
-    current: reducedMotion ? step.still : 0,
+    time: null,          // temps d'animation lissé (s) ; null = pas encore affichée
   };
 });
-const lastSection = sections.at(-1);   // la dernière ne s'efface pas : la scène reste sous le bouton de don
 
 let renderer = null;
 try {
@@ -52,9 +73,10 @@ function start() {
   renderer.toneMappingExposure = num(params, 'exposure', 1.0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  // Ombres recalculées seulement quand l'image change (voir frame) : sinon GTAO, qui
-  // redessine la scène, les recalculait une seconde fois à chaque image
+  // Ombres recalculées seulement quand l'image change (ScenesPass, post.js) : sinon GTAO,
+  // qui redessine la scène, les recalculait une seconde fois à chaque image
   renderer.shadowMap.autoUpdate = false;
+  renderer.localClippingEnabled = true;     // plans de coupe du tourne-page
   document.documentElement.classList.add('has-gl');
 
   const loader = new GLTFLoader();
@@ -80,11 +102,17 @@ function start() {
       const focus = gltf.scene.getObjectByName(sec.step.focus);
       if (!focus) { disposeScene(scene); throw new Error(`objet « ${sec.step.focus} » absent du GLB`); }
 
+      // Plan de coupe du tourne-page, porté en permanence par tous les matériaux du GLB
+      // (pas par la table) : garé hors champ, il ne coupe rien ; son nombre ne change
+      // jamais, donc aucun shader n'est recompilé au début d'un tour
+      const clip = new THREE.Plane(new THREE.Vector3(0, 1, 0), PARKED);
       const textures = new Set();
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
         o.receiveShadow = true;
+        o.material.clippingPlanes = [clip];
+        o.material.clipShadows = true;
         if (o.material.map) o.material.map.anisotropy = maxAniso;
         // sans tangentes, GLTFLoader inverse normalScale.y : on garde ce signe
         if (o.material.normalMap) o.material.normalScale.multiplyScalar(1.2);
@@ -115,23 +143,61 @@ function start() {
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
       const update = sec.step.setup({ scene, root: gltf.scene, params, camera }) ?? (() => {});
-      // Shaders compilés hors de l'image (l'image de repli reste affichée) : sinon la
-      // première image de l'étape gèle le défilement
-      await renderer.compileAsync(scene, camera);
-      if (gen !== sec.gen) { disposeScene(scene); return; }   // déchargée entre-temps
-      sec.view = {
+      const view = {
         scene, camera, seek, update,
+        root: gltf.scene,
+        table,
+        clip,
         tilt: num(params, 'tilt', sec.step.tilt),
         bloom: sec.step.bloom,
         baseFov: camera.fov,
         focus,
+        ...turnParts(gltf.scene, seek, camera, focus),
       };
-      resizeView(sec.view);
+      // Shaders compilés hors de l'image (l'image de repli reste affichée) : sinon la
+      // première image de l'étape gèle le défilement
+      await renderer.compileAsync(scene, camera);
+      if (gen !== sec.gen) { disposeScene(scene); return; }   // déchargée entre-temps
+      sec.view = view;
+      resizeView(view);
     })().catch((e) => {
       console.error(`Étape ${sec.name} :`, e);
       if (gen === sec.gen) { sec.loading = null; sec.failedAt = performance.now(); }
     });
     return sec.loading;
+  }
+
+  // Ce que le tourne-page lit d'une étape : la charnière de la page du fond et sa courbe
+  // d'ouverture, les blocs qu'il masque, les poses de repos de la caméra et du sujet
+  // (lues avant toute rotation de la racine, qui emporte la caméra du GLB)
+  function turnParts(root, seek, camera, focus) {
+    const back = root.getObjectByName('BackPagePivot');
+    if (!back) return { back: null };
+    const times = [], angles = [];
+    let sign = 0;
+    const q = back.quaternion;
+    for (let i = 0; i <= 480; i++) {
+      const t = (i / 480) * T_END;
+      seek(t);
+      const a = 2 * Math.atan2(q.w < 0 ? -q.x : q.x, Math.abs(q.w));   // rotation autour de X
+      if (!sign && Math.abs(a) > 1e-3) sign = Math.sign(a);
+      times.push(t);
+      angles.push(Math.abs(a));
+    }
+    seek(T_END);
+    root.updateMatrixWorld(true);
+    const byName = (n) => root.getObjectByName(n);
+    return {
+      back,
+      sign: sign || 1,
+      curve: backCurve(times, angles),
+      hinge: back.position.clone(),          // centre de la pliure, repère de la racine
+      hideOut: ['BlockBack', 'CoverBack'].map(byName).filter(Boolean),
+      hideIn: ['BlockBottom', 'CoverBottom'].map(byName).filter(Boolean),
+      camPos: camera.getWorldPosition(new THREE.Vector3()),
+      camQuat: camera.getWorldQuaternion(new THREE.Quaternion()),
+      focusRest: focus.getWorldPosition(new THREE.Vector3()),
+    };
   }
 
   // Mémoire GPU : on ne garde que l'étape active et ses deux voisines (~170 Mo de
@@ -140,8 +206,10 @@ function start() {
     const i = sections.indexOf(active);
     sections.forEach((s, j) => {
       if (Math.abs(i - j) <= 1 || !s.loading) return;
+      if (turned && (turned.a === s || turned.b === s)) resetTurn();
       s.gen++;
       s.loading = null;
+      s.time = null;
       if (s.view) { disposeScene(s.view.scene); s.view = null; }
     });
   }
@@ -174,6 +242,25 @@ function start() {
       source.needsUpdate = true;
       img.close?.();
     } catch { /* navigateur sans createImageBitmap : pleine taille */ }
+  }
+
+  // Image de repli de l'étape affichée : la nouvelle n'apparaît qu'une fois décodée,
+  // pour ne jamais montrer celle d'une autre étape
+  let posterWanted = '';
+  function showPoster(name) {
+    const src = new URL(`assets/${name}_poster.webp`, location.href).href;
+    if (src === posterWanted) return;
+    posterWanted = src;
+    if (poster.src === src) { poster.style.visibility = ''; return; }
+    poster.style.visibility = 'hidden';
+    const img = new Image();
+    img.src = src;
+    const swap = () => {
+      if (posterWanted !== src) return;
+      poster.src = src;
+      poster.style.visibility = '';
+    };
+    img.decode().then(swap, swap);
   }
 
   // Perte du contexte WebGL (mémoire saturée, onglet en arrière-plan) : l'image de repli
@@ -217,51 +304,213 @@ function start() {
     sections.forEach((s) => s.view && resizeView(s.view));
   }
 
+  // ---------------------------------------------------------------- tourne-page
+  const X = new THREE.Vector3(1, 0, 0);
+  const turnCam = new THREE.PerspectiveCamera(40, 1, 0.005, 5);
+  const turnQuat = new THREE.Quaternion();
+  const leafNormal = new THREE.Vector3();
+  const turnBackground = new THREE.Color();
+  let turned = null;          // { a, b } : étapes posées en tour, à remettre au repos ensuite
+
+  // Zone de tour de la page : du bas de la section sortante au bas de l'écran (s = 0)
+  // jusqu'à ce bas en haut de l'écran (s = 1), soit le haut de l'entrante en haut
+  function findTurn() {
+    if (forcedTurn) {
+      const i = sections.findIndex((s) => s.name === forcedTurn[1]);
+      return i >= 1 && i < sections.length - 1
+        ? { a: sections[i], b: sections[i + 1], s: Number(forcedTurn[2]) } : null;
+    }
+    if (!turnsOn) return null;
+    for (let i = 1; i < sections.length - 1; i++) {     // pas de tour depuis la couverture
+      const bottom = sections[i].el.getBoundingClientRect().bottom;
+      if (bottom > 0 && bottom < H) return { a: sections[i], b: sections[i + 1], s: 1 - bottom / H };
+    }
+    return null;
+  }
+
+  // Pose les deux étapes : la sortante replie ses pièces et sa page du fond bascule de φ ;
+  // l'entrante tourne de −θ (sa page du bas suit la feuille) pendant que sa page du fond
+  // tourne de +θ (elle reste debout).
+  // Axe du tour : l'arête où se coupent les plans des deux pages, à l'origine (calcul de
+  // back_frame, popup_common.py). Autour du centre de la pliure arrondie (la charnière
+  // des GLB), une page ne se pose pas sur l'autre : elles restent à deux rayons d'écart.
+  function poseTurn(a, b, st) {
+    a.seek(st.tOut);
+    aroundEdge(a.back, a.hinge, a.sign * st.phi);
+    b.seek(st.tIn);
+    aroundEdge(b.back, b.hinge, b.sign * st.theta);
+    turnQuat.setFromAxisAngle(X, -b.sign * st.theta);
+    b.root.quaternion.copy(turnQuat);
+    // décalage du verso derrière le recto
+    b.root.position.set(0, TURN_GAP, 0).applyQuaternion(turnQuat);
+    // Chaque étape reste de son côté de la feuille : au début de leur dépliage, des pièces
+    // sont couchées en partie sous la page du bas (cachées d'ordinaire par le bloc de
+    // pages, masqué ici) et traverseraient la feuille. La sortante garde le recto et ce
+    // qui est devant ; l'entrante, son verso et ce qui est derrière.
+    leafNormal.set(0, Math.sin(BACK_TILT), Math.cos(BACK_TILT)).applyAxisAngle(X, a.sign * st.phi);
+    a.clip.set(leafNormal, TURN_GAP);
+    // l'entrante garde son verso (dessous à TURN_GAP − SHEET_T derrière le recto), 0,1 mm de marge
+    b.clip.set(leafNormal.negate(), -(TURN_GAP - SHEET_T - 0.0001));
+    // bloc de la sortante masqué dès que la feuille bouge (celui de l'entrante est à sa
+    // place) : avant, il bouche les découpes de la page du fond (lune d'Enquêter)
+    a.hideOut.forEach((o) => { o.visible = st.phi === 0; });
+    b.hideIn.forEach((o) => { o.visible = false; });
+    b.table.visible = false;
+    a.scene.updateMatrixWorld();
+    b.scene.updateMatrixWorld();
+  }
+
+  // Charnière tournée de angle autour de l'arête des pages (origine) au lieu de son centre
+  function aroundEdge(pivot, hinge, angle) {
+    pivot.quaternion.setFromAxisAngle(X, angle);
+    pivot.position.copy(hinge).applyQuaternion(pivot.quaternion);
+  }
+
+  function resetTurn() {
+    const { a, b } = turned;
+    turned = null;
+    for (const v of [a.view, b.view]) {
+      if (!v) continue;
+      v.root.quaternion.identity();
+      v.root.position.set(0, 0, 0);
+      v.back.position.copy(v.hinge);      // l'animation ne pose que la rotation
+      v.clip.constant = PARKED;
+      v.table.visible = true;
+      [...v.hideOut, ...v.hideIn].forEach((o) => { o.visible = true; });
+    }
+  }
+
+  // Caméra du tour : de la pose de repos de la sortante à celle de l'entrante
+  function poseTurnCamera(a, b, mix) {
+    turnCam.position.lerpVectors(a.camPos, b.camPos, mix);
+    turnCam.quaternion.slerpQuaternions(a.camQuat, b.camQuat, mix);
+    turnCam.fov = THREE.MathUtils.lerp(a.camera.fov, b.camera.fov, mix);
+    turnCam.aspect = W / H;
+    turnCam.updateProjectionMatrix();
+    turnCam.updateMatrixWorld();
+  }
+
   // ---------------------------------------------------------------- scroll
   const focusPos = new THREE.Vector3();
   const clock = new THREE.Clock();
   let shown = null;
-  let posed = '';        // étape, temps et taille de la pose courante
+  let posed = '';        // étape(s), temps et taille de la pose courante
   let drawn = false;     // pose courante déjà dessinée
+
+  // L'étape dont l'image de repli et la mémoire GPU comptent
+  function show(sec) {
+    if (sec === shown) return;
+    shown = sec;
+    if (sec) { showPoster(sec.name); unloadFar(sec); }
+  }
+
+  // Temps lissé vers target ; posé directement si figé, mouvement réduit ou première image
+  function ease(current, target, k) {
+    if (current === null || k === 1) return target;
+    const next = current + (target - current) * k;
+    return Math.abs(target - next) < 1e-4 ? target : next;   // arrivée : la pose ne bouge plus
+  }
+
+  // Section qui couvre le milieu de l'écran (et sa boîte)
+  function middleSection() {
+    for (const s of sections) {
+      const box = s.el.getBoundingClientRect();
+      if (box.top <= H / 2 && box.bottom > H / 2) return [s, box];
+    }
+    return [null, null];
+  }
+
+  // Tour à dessiner cette image : celui de la zone où se trouve le scroll, ou, juste
+  // après en être sorti, le tour en cours qui finit sa course lissée vers 0 ou 1 (sinon la
+  // feuille disparaîtrait d'un coup quand le scroll quitte la zone plus vite que le lissage)
+  function currentTurn(mid, k) {
+    let turn = findTurn();
+    if (!turn && turned && (mid === turned.a || mid === turned.b)) {
+      const end = mid === turned.b ? 1 : 0;
+      if (turned.s !== end) turn = { a: turned.a, b: turned.b, s: end };
+    }
+    if (!turn) return null;
+    if (turned && (turned.a !== turn.a || turned.b !== turn.b)) resetTurn();
+    // entrée dans la zone : on part du côté de l'étape affichée jusque-là
+    const from = turned ? turned.s : shown === turn.b ? 1 : 0;
+    turn.s = ease(from, turn.s, k);
+    return turn;
+  }
+
+  // Les deux étapes du tour posées et dessinées dans la même image
+  function drawTurn(turn, dt) {
+    const out = turn.a.view, inc = turn.b.view;
+    turned = turn;
+    const st = turnState(turn.s, out.curve, inc.curve, T_END);
+    // la sortie du tour reprend chaque étape à son temps
+    turn.a.time = st.tOut;
+    turn.b.time = st.tIn;
+    stage.style.opacity = 1;
+    stage.classList.add('is-ready');
+
+    const pose = `turn|${turn.a.name}|${turn.s}|${sizeKey}`;
+    if (pose !== posed) {
+      posed = pose;
+      drawn = false;
+      poseTurn(out, inc, st);
+      out.update(st.tOut, W, H);
+      inc.update(st.tIn, W, H);
+      poseTurnCamera(out, inc, st.mix);
+    }
+    if (drawn) { post.grain(dt); return; }
+    drawn = true;
+    const lerp = THREE.MathUtils.lerp;
+    const yOut = focusPos.copy(out.focusRest).project(turnCam).y;
+    const yIn = focusPos.copy(inc.focusRest).project(turnCam).y;
+    post.render(dt, (lerp(yOut, yIn, st.mix) + 1) / 2, {
+      // feuille encore debout : l'entrante, cachée derrière, n'est pas dessinée (son verso
+      // boucherait les découpes de la page du fond, comme la lune d'Enquêter)
+      scenes: st.phi === 0 ? [out.scene] : [out.scene, inc.scene],
+      camera: turnCam,
+      tilt: lerp(out.tilt, inc.tilt, st.mix),
+      bloom: lerp(out.bloom, inc.bloom, st.mix),
+      background: turnBackground.copy(out.scene.background).lerp(inc.scene.background, st.mix),
+      ao: st.ao,
+      aoScene: turn.s < 0.5 ? out.scene : inc.scene,
+    });
+  }
 
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.1);
     readSize();
+    const k = forced !== null || forcedTurn || reducedMotion ? 1 : Math.min(1, dt * 6);
+    const [sec, r] = middleSection();
 
-    // étape active : la section qui couvre le milieu de l'écran
-    let sec = null, r = null;
-    for (const s of sections) {
-      const b = s.el.getBoundingClientRect();
-      if (b.top <= H / 2 && b.bottom > H / 2) { sec = s; r = b; break; }
+    // ---- tourne-page : les deux étapes chargées, sinon coupe franche au milieu de l'écran
+    const turn = currentTurn(sec, k);
+    if (turn) {
+      load(turn.a);
+      load(turn.b);
+      show(turn.s < 0.5 ? turn.a : turn.b);
+      if (turn.a.view?.back && turn.b.view?.back && !lost) { drawTurn(turn, dt); return; }
     }
+    if (turned) { resetTurn(); posed = ''; }
 
-    // scène affichée ; image de repli tant que le GLB charge
-    if (sec !== shown) {
-      shown = sec;
-      if (sec) { poster.src = `assets/${sec.name}_poster.webp`; unloadFar(sec); }
-    }
+    // ---- une seule étape : la section qui couvre le milieu de l'écran
+    if (!turn) show(sec);
     if (!sec) { stage.style.opacity = 0; return; }
+    stage.style.opacity = 1;
     if (lost) return;
-
-    // p : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
-    const p = Math.min(1, Math.max(0, -r.top / (r.height - H)));
-    // fondu d'entrée (le haut de la section monte du milieu de l'écran jusqu'en haut ;
-    // la couverture, déjà en haut au chargement, est pleine) et fondu de sortie
-    const fadeIn = smoothstep(H / 2, 0, r.top);
-    const fadeOut = sec === lastSection ? 0 : smoothstep(0.93, 1, p);
-    const opacity = Math.min(fadeIn, 1 - fadeOut);
-    stage.style.opacity = opacity;
 
     const v = sec.view;
     stage.classList.toggle('is-ready', !!v);
     if (!v) { load(sec); return; }
 
-    const target01 = forced ?? (reducedMotion ? sec.step.still : Math.min(1, p / sec.step.endAt));
-    const k = forced !== null || reducedMotion ? 1 : Math.min(1, dt * 6);
-    sec.current += (target01 - sec.current) * k;
-    if (Math.abs(target01 - sec.current) < 1e-4) sec.current = target01;   // arrivée : la pose ne bouge plus
-    const t = sec.current * T_END;
+    // p : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive.
+    // Une étape entrée par un tourne-page reprend à l'ouverture de sa page du fond (image 60).
+    const p = Math.min(1, Math.max(0, -r.top / (r.height - H)));
+    const t0 = sec.turnedIn && turnsOn && v.back ? v.curve.tOpen : 0;
+    const target = forced !== null ? forced * T_END
+      : reducedMotion ? sec.step.still * T_END
+        : t0 + (T_END - t0) * Math.min(1, p / sec.step.endAt);
+    sec.time = ease(sec.time, target, k);
+    const t = sec.time;
 
     // Nouvelle pose : animation, matrices (caméra animée), effets et titre HTML
     const pose = `${sec.name}|${t}|${sizeKey}`;
@@ -273,13 +522,15 @@ function start() {
       v.update(t, W, H);
     }
 
-    if (opacity === 0) return;                  // scène invisible : rien à dessiner
     if (drawn) { post.grain(dt); return; }      // image fixe : seul le grain bouge
     drawn = true;
     v.focus.getWorldPosition(focusPos).project(v.camera);
-    renderer.shadowMap.needsUpdate = true;
-    post.render(dt, (focusPos.y + 1) / 2, v);
+    post.render(dt, (focusPos.y + 1) / 2, {
+      scenes: [v.scene], camera: v.camera, tilt: v.tilt, bloom: v.bloom,
+      background: v.scene.background,
+    });
   }
   frame();
-  window.__popup = { renderer, sections, post };
+  // console : état du tour, redessin forcé (après un réglage à la main)
+  window.__popup = { renderer, sections, post, turn: () => turned, redraw: () => { posed = ''; } };
 }

@@ -27,7 +27,7 @@ export const STEPS = {
     focus: 'FocusCover',
     tilt: 2.5,
     still: 0,                      // prefers-reduced-motion : on garde le livre fermé
-    endAt: 0.97,                   // la descente de caméra s'achève pendant le fondu de sortie
+    endAt: 0.97,                   // la descente de caméra s'achève juste avant la coupe vers l'étape 1
     background: 0x020306,
     setup({ scene, root, params, camera }) {
       // Lampe de bureau rasante depuis l'avant-gauche ; s'éteint à la fin
