@@ -662,7 +662,10 @@ def key(target, path, frames_values, index=None):
     """Clés [(image, valeur)] sur target.path ; target : objet, ses données (ob.data.energy)
     ou un socket (default_value). Avec index, la valeur va dans path[index] ; sinon dans
     tout path (échelle uniforme). Jamais d'échelle à 0 : l'export glTF inverse la matrice
-    du parent à l'image 1 ; descendre à 0,02."""
+    du parent à l'image 1 ; descendre à 0,02.
+
+    Les clés de lumière et d'émission ne passent pas dans le GLB (three.js recrée les
+    lumières) : leurs images sont recopiées dans web/src/steps.js, à changer ensemble."""
     for f, v in frames_values:
         if index is None:
             cur = getattr(target, path)
@@ -753,6 +756,10 @@ def night_sky(scene):
     strength = world(scene, "Night", (0.006, 0.010, 0.032))
     fill = area_light("SkyFill", (0.36, 0.50, 0.95), 0.55, 0.5, (-0.30, -0.22, 0.30), (0.0, -0.05, 0.05))
     return moon, fill, strength
+
+
+# Cadrage de l'étape 1, où finit aussi la descente de caméra de la couverture (raccord)
+NIGHT_CAMERA = dict(location=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.070))
 
 
 def macro_camera(scene, focus, lens, fstop, location=None, target=None):

@@ -44,7 +44,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | 5 Changer la loi | `build_legiferer.py` | `renders/legiferer_v1.png` | plein midi, hémicycle de quatre gradins, tribune, texte voté qui se déroule et se scelle, rayons |
 | Don | `build_don.py` | `renders/don_v4.png` | la lampe de la couverture rallumée, page blanche, prochaine pièce en pointillés (cochon), ciseaux #ff6028 (seule page autorisée), marque-pages |
 
-`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60).
+`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60). Seule exception, la couverture : le livre fermé s'ouvre de l'image 25 à 95, et la page du fond se relève ensuite (raccord avec l'image 1 de l'étape 1).
 
 ## Commandes
 
@@ -57,7 +57,7 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 Rendu d'une étape (construit la scène, sauve le `.blend`, rend le PNG) :
 
 ```bash
-$BLENDER -b -P blender/scripts/build_reveler.py
+$BLENDER -b --python-exit-code 1 -P blender/scripts/build_reveler.py
 ```
 
 Sans `--out`, le PNG va dans le prochain `renders/<etape>_vN.png` libre ; un `--out` existant est refusé sans `--force` (`renders/` est hors git : un meilleur rendu écrasé est perdu). Autres options : `--help` du script. `--frame` vaut par défaut la pose finale (120), sauf pour la couverture (1 : livre fermé).
@@ -65,7 +65,7 @@ Sans `--out`, le PNG va dans le prochain `renders/<etape>_vN.png` libre ; un `--
 Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/bake/<etape>/`, ignoré) :
 
 ```bash
-$BLENDER -b blender/reveler.blend -P blender/scripts/bake_export.py
+$BLENDER -b blender/reveler.blend --python-exit-code 1 -P blender/scripts/bake_export.py
 ```
 
 Sans option, la sortie est `web/assets/<etape>.glb` et l'échelle des textures vient de la propriété `tex_scale` de la scène, posée par le script d'étape (la couverture cuit à 0,5) : la commande nue reproduit le GLB livré.
@@ -88,7 +88,7 @@ python3 tools/serve.py
 
 ## Page three.js (`web/`)
 
-- three.js 0.170 via importmap CDN, pas de build.
+- three.js 0.170 via importmap CDN, pas de build. L'importmap porte l'empreinte `integrity` de chaque module chargé : après un changement de version, la recalculer avec `tools/importmap-integrity.js` (à coller dans la console de la page), sinon le navigateur bloque les modules et la page retombe sur les images fixes.
 - Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver). Mémoire GPU : seules l'étape active et ses deux voisines restent chargées (~170 Mo de textures par étape), et sur petit écran ou machine modeste (`lowPower`) les textures sont réduites de moitié au chargement ; sans cela, un défilement complet sature un mobile.
 - Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section. Options par étape dans `steps.js` (défauts dans `main.js`) : `tilt`, `bloom` (force du halo, à baisser sous une forte lumière blanche), `endAt`, `still`. La dernière section ne s'efface pas : la scène reste sous le bouton de don.
 - Hauteur d'écran : `stage.clientHeight`, jamais `innerHeight`.

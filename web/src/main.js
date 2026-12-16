@@ -30,6 +30,7 @@ const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) 
     view: null,          // scène chargée
     loading: null,
     gen: 0,              // incrémenté au déchargement : un chargement en cours devient caduc
+    failedAt: -Infinity, // dernier échec de chargement
     current: reducedMotion ? step.still : 0,
   };
 });
@@ -66,7 +67,10 @@ function start() {
   }, { rootMargin: '100% 0px' });
   sections.forEach((s) => io.observe(s.el));
 
+  // Échec (réseau coupé, GLB absent) : image de repli, nouvel essai au plus toutes les 10 s
+  const RETRY_MS = 10000;
   function load(sec) {
+    if (!sec.loading && performance.now() - sec.failedAt < RETRY_MS) return null;
     const gen = sec.gen;
     sec.loading ??= (async () => {
       const gltf = await loader.loadAsync(`assets/${sec.name}.glb`);
@@ -90,7 +94,9 @@ function start() {
       // (par image source : plusieurs textures peuvent partager la même)
       if (lowPower) await Promise.all([...new Set([...textures].map((tex) => tex.source))].map(halveImage));
 
-      // Table sombre sous le livre
+      // Table sombre sous le livre (non exportée) : dessus de la table de build_book
+      // (popup_common.py), -(SHEET_T + BLOCK_T + COVER_T + 0,0001) = -0,0140 m, posé
+      // 0,2 mm plus bas pour éviter le z-fighting avec le plat de couverture
       const table = new THREE.Mesh(new THREE.PlaneGeometry(4, 4),
         new THREE.MeshStandardMaterial({ color: 0x040302, roughness: 0.85 }));
       table.rotation.x = -Math.PI / 2;
@@ -121,7 +127,10 @@ function start() {
         focus,
       };
       resizeView(sec.view);
-    })().catch((e) => console.error(`Étape ${sec.name} :`, e));
+    })().catch((e) => {
+      console.error(`Étape ${sec.name} :`, e);
+      if (gen === sec.gen) { sec.loading = null; sec.failedAt = performance.now(); }
+    });
     return sec.loading;
   }
 

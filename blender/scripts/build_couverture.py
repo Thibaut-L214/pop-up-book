@@ -27,7 +27,6 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
-from build_enqueter import CAMERA as CAM_END  # noqa: E402  (la descente finit au cadrage de l'étape 1)
 
 CLOSED = math.radians(100)        # moitié du fond rabattue à plat
 SPINE_Y = 0.004                   # arrière du livre (côté pliure)
@@ -147,7 +146,7 @@ def animate(back, cover, cam, focus, lamp, fill, moon, world_strength):
     key(cover, 'rotation_euler', [(1, 0.0), (25, 0.0), (95, math.radians(-180))], 0)
 
     # Caméra : plongée de trois quarts → cadrage de l'étape 1 (même objectif, 52 mm)
-    for f, c in ((1, CAM_START), (35, CAM_START), (118, CAM_END)):
+    for f, c in ((1, CAM_START), (35, CAM_START), (118, NIGHT_CAMERA)):
         cam.location = c['location']
         look_at(cam, c['target'])
         cam.keyframe_insert('location', frame=f)

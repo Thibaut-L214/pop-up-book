@@ -40,9 +40,6 @@ DOOR_OPEN = math.radians(-38.0)
 TAB_D = 0.0065         # profondeur des languettes de collage
 TALUS_Y = (-0.128, -0.175)
 
-# Cadrage, repris par la fin de la couverture (build_couverture.py)
-CAMERA = dict(location=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.070))
-
 
 def build_sky_cutter(seed):
     """Découpes de la page du fond : lune + étoiles (un seul objet coupant)."""
@@ -244,7 +241,7 @@ def main():
     build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.026, amp=0.010, mat=mats['black'],
                 rise=(40, 88), bow=0.005, valley=0.55)
     night_sky(scene)
-    macro_camera(scene, focus, 52, 4.0, **CAMERA)
+    macro_camera(scene, focus, 52, 4.0, **NIGHT_CAMERA)
     animate(back_parts, back_extra)
     finish(scene, args)
 

@@ -1,8 +1,7 @@
 {
   "permissions": {
     "allow": [
-      "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)",
-      "Bash(python3 -m http.server:*)"
+      "Bash(/Applications/Blender.app/Contents/MacOS/Blender:*)"
     ]
   }
 }

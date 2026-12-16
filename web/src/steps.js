@@ -1,7 +1,8 @@
 // Une entrée par étape du livre : sujet de la mise au point, réglages de l'image,
 // lumières (recréées en JS) et effets pilotés par le temps de l'animation.
 // GLB et image de repli suivent le nom de l'étape : assets/<etape>.glb, assets/<etape>_poster.webp.
-// Les timelines reprennent les scripts build_<etape>.py (24 fps, 120 images).
+// Les timelines reprennent les scripts build_<etape>.py (24 fps, 120 images) : une clé de
+// lumière ou d'émission changée côté Blender se recopie ici (elles ne sont pas dans le GLB).
 
 import * as THREE from 'three';
 
@@ -29,11 +30,8 @@ export const STEPS = {
     endAt: 0.97,                   // la descente de caméra s'achève pendant le fondu de sortie
     background: 0x020306,
     setup({ scene, root, params, camera }) {
-      // Lampe de bureau : spot chaud et rasant depuis l'avant-gauche ; s'éteint à la fin
-      const lamp = new THREE.SpotLight(0xffc48a, 0, 0, THREE.MathUtils.degToRad(16), 0.8, 2);
-      aim(lamp, [-0.56, -0.34, 0.24], b2t(0.0, -0.12, 0.02));
-      castShadow(lamp, { near: 0.2, radius: 4 });
-      scene.add(lamp, lamp.target);
+      // Lampe de bureau rasante depuis l'avant-gauche ; s'éteint à la fin
+      const lamp = deskLamp(scene, { angle: 16, penumbra: 0.8, pos: [-0.56, -0.34, 0.24], target: b2t(0.0, -0.12, 0.02) });
       const lampMax = num(params, 'lamp', 6);
 
       // Même lune et même ciel que l'étape 1, qui montent quand la lampe s'éteint
@@ -155,9 +153,9 @@ export const STEPS = {
     setup({ scene, params }) {
       // Soleil franc depuis l'avant-gauche : les ombres tombent sur la page du fond
       daylight(scene, params, {
-        sun: [0xfff0d8, [0.45, 0.50, -0.74]],
-        fill: [0xd2e0ff, [0.05, -0.32, 0.38], 1.2],
-        hemi: [0xdfe8ff, 0x6a5030],
+        sun: { color: 0xfff0d8, dir: [0.45, 0.50, -0.74] },
+        fill: { color: 0xd2e0ff, pos: [0.05, -0.32, 0.38], max: 1.2 },
+        hemi: { sky: 0xdfe8ff, ground: 0x6a5030 },
       });
     },
   },
@@ -170,9 +168,9 @@ export const STEPS = {
     setup({ scene, params }) {
       // Soleil neutre depuis la droite : relief des tours, ombres sur la page du fond
       daylight(scene, params, {
-        sun: [0xfff6ea, [-0.74, 0.36, -0.57]],
-        fill: [0xeaf0ff, [-0.18, -0.30, 0.34], 1.1],
-        hemi: [0xe6ecf5, 0x5a4a38],
+        sun: { color: 0xfff6ea, dir: [-0.74, 0.36, -0.57] },
+        fill: { color: 0xeaf0ff, pos: [-0.18, -0.30, 0.34], max: 1.1 },
+        hemi: { sky: 0xe6ecf5, ground: 0x5a4a38 },
       });
     },
   },
@@ -185,9 +183,9 @@ export const STEPS = {
     setup({ scene, params }) {
       // Soleil chaud depuis l'avant-gauche, haut : ombres des gradins sur la page
       daylight(scene, params, {
-        sun: [0xffeccc, [0.50, 0.45, -0.74]],
-        fill: [0xdce6ff, [0.12, -0.30, 0.36], 1.1],
-        hemi: [0xe8ecf5, 0x6a5030],
+        sun: { color: 0xffeccc, dir: [0.50, 0.45, -0.74] },
+        fill: { color: 0xdce6ff, pos: [0.12, -0.30, 0.36], max: 1.1 },
+        hemi: { sky: 0xe8ecf5, ground: 0x6a5030 },
       });
     },
   },
@@ -201,12 +199,11 @@ export const STEPS = {
     background: 0x020306,
     setup({ scene, params }) {
       // La lampe de bureau de la couverture, rallumée ; nuit froide autour
-      const lamp = new THREE.SpotLight(0xffc48a, num(params, 'lamp', 4.5), 0, THREE.MathUtils.degToRad(19), 1.0, 2);
-      aim(lamp, [-0.42, -0.40, 0.36], b2t(0.0, 0.0, 0.11));
-      castShadow(lamp, { near: 0.2, radius: 4 });
+      const lamp = deskLamp(scene, { angle: 19, penumbra: 1.0, pos: [-0.42, -0.40, 0.36], target: b2t(0.0, 0.0, 0.11) });
+      lamp.intensity = num(params, 'lamp', 4.5);
       const fill = new THREE.DirectionalLight(0x5c80f2, num(params, 'fill', 0.4));
       aim(fill, [0.30, -0.22, 0.30], b2t(0, -0.05, 0.05));
-      scene.add(lamp, lamp.target, fill, fill.target,
+      scene.add(fill, fill.target,
         new THREE.HemisphereLight(0x3550a0, 0x140c06, num(params, 'hemi', 0.25)));
     },
   },
@@ -252,14 +249,25 @@ function nightLights(scene, params, shadowHalf) {
 }
 
 // Plein jour (étapes 3 à 5) : soleil franc qui porte les ombres, ciel diffus, hémisphère
-function daylight(scene, params, { sun: [sunColor, sunDir], fill: [fillColor, fillPos, fillMax], hemi: [sky, ground] }) {
+function daylight(scene, params, { sun, fill, hemi }) {
   const target = b2t(0, -0.05, 0.05);
-  const sun = new THREE.DirectionalLight(sunColor, num(params, 'sun', 4));
-  fromDir(sun, sunDir, target);
-  castShadow(sun, { half: 0.25, radius: 5 });
-  const fill = new THREE.DirectionalLight(fillColor, num(params, 'fill', fillMax));
-  aim(fill, fillPos, target);
-  scene.add(sun, sun.target, fill, fill.target, new THREE.HemisphereLight(sky, ground, num(params, 'hemi', 0.7)));
+  const sunLight = new THREE.DirectionalLight(sun.color, num(params, 'sun', 4));
+  fromDir(sunLight, sun.dir, target);
+  castShadow(sunLight, { half: 0.25, radius: 5 });
+  const fillLight = new THREE.DirectionalLight(fill.color, num(params, 'fill', fill.max));
+  aim(fillLight, fill.pos, target);
+  scene.add(sunLight, sunLight.target, fillLight, fillLight.target,
+    new THREE.HemisphereLight(hemi.sky, hemi.ground, num(params, 'hemi', 0.7)));
+}
+
+// Lampe de bureau de la couverture et de la page don : spot chaud, ombre douce ;
+// éteinte à la création (intensité posée par l'étape). angle en degrés.
+function deskLamp(scene, { angle, penumbra, pos, target }) {
+  const lamp = new THREE.SpotLight(0xffc48a, 0, 0, THREE.MathUtils.degToRad(angle), penumbra, 2);
+  aim(lamp, pos, target);
+  castShadow(lamp, { near: 0.2, radius: 4 });
+  scene.add(lamp, lamp.target);
+  return lamp;
 }
 
 // Pièce rétroéclairée (calque, écran) : bake_export la sort déjà avec emissiveMap = map
