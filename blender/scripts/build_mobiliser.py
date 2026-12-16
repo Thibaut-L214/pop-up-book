@@ -18,8 +18,7 @@ import os
 import random
 import sys
 
-import bpy
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
@@ -50,12 +49,10 @@ PETITIONS = ((-0.052, 0.112, -14), (0.056, 0.124, 12), (0.002, 0.152, -4))
 
 def step_materials():
     P = paper_material
-    crowd = dict(rough=0.86, tone_var=0.12, bump=0.6, bump_dist=0.0001, fiber_scale=900,
-                 flecks=0.15, translucency=0.03, sss=0.0)
     return {
-        'crowd_back': P("CrowdBack", (0.040, 0.041, 0.178), **crowd),      # #393a75
-        'crowd_mid': P("CrowdMid", (0.078, 0.087, 0.392), **crowd),        # #4f53a8
-        'crowd_front': P("CrowdFront", (0.115, 0.138, 0.693), **crowd),    # #5f68d9
+        'crowd_back': P("CrowdBack", (0.040, 0.041, 0.178), **CARD),       # #393a75
+        'crowd_mid': P("CrowdMid", (0.078, 0.087, 0.392), **CARD),         # #4f53a8
+        'crowd_front': P("CrowdFront", (0.115, 0.138, 0.693), **CARD),     # #5f68d9
         'white': P("SignWhite", (0.85, 0.85, 0.83), rough=0.88, tone_var=0.04, bump=0.35,
                    translucency=0.08, sss=0.0),
         'yellow': P("SignYellow", (0.97, 0.76, 0.23), rough=0.88, tone_var=0.06, bump=0.35,
@@ -104,9 +101,7 @@ def person_outline(h, head_jitter=0.0):
 def build_row(name, y, h, count, mat, rng):
     """Un rang de foule : une bande de pied + des silhouettes légèrement décalées en profondeur
     (couches de papier collées, pas de faces coplanaires). Construit autour de son pivot."""
-    pv = link(bpy.data.objects.new(name + "Pivot", None))
-    pv.empty_display_size = 0.01
-    pv.location = (0.0, y, 0.0)
+    pv = group(name + "Pivot", location=(0.0, y, 0.0))
     band_h = 0.006
     x0, x1 = -0.125, 0.125
     polys = [[Vector((x0, 0.0, 0.0)), Vector((x1, 0.0, 0.0)),
@@ -120,29 +115,21 @@ def build_row(name, y, h, count, mat, rng):
         polys.append([Vector((cx + px, dy, band_h * 0.6 + pz)) for px, pz in outline])
     ob = mesh_from_polys(name, polys, mat, normal_hint=(0, -1, 0))
     solidify(ob, CROWD_T, -1)
-    ob.parent = pv
-    ob["bake_size"] = 1024
-    ob["rough"] = 0.86
+    child(ob, pv, bake_size=1024, rough=0.86)
     return pv
 
 
 def build_sign(mats, row_pivot, i, x, stick_h, w, h, tilt, board, deco):
     """Pancarte : manche en carton + panneau + décor collé. Le groupe monte depuis le rang."""
-    g = link(bpy.data.objects.new(f"Sign{i}", None))
-    g.empty_display_size = 0.01
-    g.parent = row_pivot
-    g.location = (x, -0.0015, 0.0)
-    g.rotation_euler.y = math.radians(tilt)
+    g = group(f"Sign{i}", parent=row_pivot, location=(x, -0.0015, 0.0),
+              rotation=(0.0, math.radians(tilt), 0.0))
 
     stick = box(f"SignStick{i}", -0.0013, 0.0013, -0.0006, 0.0006, 0.004, stick_h, mats['stick'])
-    stick.parent = g
-    stick["bake_size"] = 256
+    child(stick, g, bake_size=256)
     z0 = stick_h - h * 0.3
     b = box(f"SignBoard{i}", -w / 2, w / 2, -0.0016, -0.0006, z0, z0 + h, mats[board])
     bevel(b, 0.0002)
-    b.parent = g
-    b["bake_size"] = 512
-    b["rough"] = 0.88
+    child(b, g, bake_size=512, rough=0.88)
     zc, yf = z0 + h / 2, -0.0018
     if deco == 'heart':
         r = h * 0.22
@@ -164,20 +151,17 @@ def build_sign(mats, row_pivot, i, x, stick_h, w, h, tilt, board, deco):
     else:
         return g
     solidify(d, PAPER_T * 0.6, -1)
-    d.parent = g
-    d["bake_size"] = 256
+    child(d, g, bake_size=256)
     return g
 
 
 def build_petition(mats, i):
     """Feuille de pétition : papier blanc, coche #c94417, ligne de signature grise.
     Construite dans le plan (x, z), face vers -y ; placée et animée par son groupe."""
-    g = link(bpy.data.objects.new(f"Petition{i}", None))
-    g.empty_display_size = 0.01
+    g = group(f"Petition{i}")
     w, h = 0.022, 0.029
     sheet = box(f"PetitionSheet{i}", -w / 2, w / 2, -0.0002, 0.0001, -h / 2, h / 2, mats['white'])
-    sheet.parent = g
-    sheet["bake_size"] = 256
+    child(sheet, g, bake_size=256)
     yf = -0.0004
     t = 0.0014                        # épaisseur du trait de la coche
     a, b, c = Vector((-0.005, yf, 0.0)), Vector((-0.0015, yf, -0.004)), Vector((0.006, yf, 0.0055))
@@ -187,14 +171,12 @@ def build_petition(mats, i):
         return [p - n, q - n, q + n, p + n]
     chk = mesh_from_polys(f"PetitionCheck{i}", [seg(a, b), seg(b, c)], mats['red'], normal_hint=(0, -1, 0))
     solidify(chk, PAPER_T * 0.5, -1)
-    chk.parent = g
-    chk["bake_size"] = 256
+    child(chk, g, bake_size=256)
     ln = mesh_from_polys(f"PetitionLine{i}", [[Vector((-0.0065, yf, -0.0095)), Vector((0.0065, yf, -0.0095)),
                                                Vector((0.0065, yf, -0.008)), Vector((-0.0065, yf, -0.008))]],
                          mats['grey'], normal_hint=(0, -1, 0))
     solidify(ln, PAPER_T * 0.5, -1)
-    ln.parent = g
-    ln["bake_size"] = 256
+    child(ln, g, bake_size=256)
     return g
 
 
@@ -202,61 +184,18 @@ def build_petition(mats, i):
 
 def build_lights_world(scene):
     # Plein jour : soleil franc depuis l'avant-gauche, assez haut ; ombres vers la page du fond
-    sd = bpy.data.lights.new("DaySun", 'SUN')
-    sd.color = (1.0, 0.94, 0.84)
-    sd.energy = 3.2
-    sd.angle = math.radians(6.0)
-    so = link(bpy.data.objects.new("DaySun", sd))
-    so.rotation_euler = Vector((0.45, 0.50, -0.74)).normalized().to_track_quat('-Z', 'Y').to_euler()
-
-    fd = bpy.data.lights.new("SkyFill", 'AREA')
-    fd.shape = 'DISK'
-    fd.size = 0.6
-    fd.color = (0.80, 0.88, 1.0)
-    fd.energy = 1.6
-    fo = link(bpy.data.objects.new("SkyFill", fd))
-    fo.location = (0.05, -0.32, 0.38)
-    look_at(fo, (0.0, -0.05, 0.05))
-
-    world = bpy.data.worlds.new("Day")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
-    bg.inputs['Color'].default_value = (0.20, 0.23, 0.28, 1)
-    bg.inputs['Strength'].default_value = 1.0
-    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
-    return so
-
-
-def build_camera(scene, focus):
-    cd = bpy.data.cameras.new("Macro")
-    cd.lens = 46
-    cd.sensor_fit = 'VERTICAL'
-    cd.sensor_height = 36
-    cd.clip_start = 0.005
-    cd.dof.use_dof = True
-    cd.dof.focus_object = focus
-    cd.dof.aperture_fstop = 4.5
-    cd.dof.aperture_blades = 7
-    co = link(bpy.data.objects.new("Macro", cd))
-    co.location = (0.0, -0.35, 0.17)
-    look_at(co, (0.0, -0.035, 0.068))
-    scene.camera = co
+    sun_light("DaySun", (1.0, 0.94, 0.84), 3.2, 6.0, (0.45, 0.50, -0.74))
+    area_light("SkyFill", (0.80, 0.88, 1.0), 1.6, 0.6, (0.05, -0.32, 0.38), (0.0, -0.05, 0.05))
+    world(scene, "Day", (0.20, 0.23, 0.28))
 
 
 # ----------------------------------------------------------------------- animation
 
-def animate(scene, back_parts, rows, signs, petitions):
-    _, _, _, center = back_frame()
-    O = bpy.data.objects
-    back = pivot("BackPagePivot", (0, center.y, center.z), back_parts)
-    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+def animate(back_parts, rows, signs, petitions):
+    back_page(back_parts)
 
-    for (name, *_, (f0, f1)), pv in zip(ROWS, rows):
-        key(pv, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
+    for pv, (*_, (f0, f1)) in zip(rows.values(), ROWS):
+        pop_up(pv, f0, f1)
 
     # Les pancartes se lèvent au-dessus de la foule, l'une après l'autre
     for k, g in enumerate(signs):
@@ -274,24 +213,12 @@ def animate(scene, back_parts, rows, signs, petitions):
         frames = ((1, start, 0.0), (f0, start, 0.0), (f0 + 12, mid, 0.6), (f0 + 26, end, 1.0))
         for f, loc, sc in frames:
             g.location = loc
-            # jamais 0 : l'export glTF inverse la matrice du parent à l'image 1
-            g.scale = (max(sc, 0.02),) * 3
-            g.rotation_euler = (math.radians(-BACK_TILT_DEG * sc), 0.0, 0.0)
+            g.scale = (max(sc, 0.02),) * 3      # jamais 0 (voir key())
+            g.rotation_euler = (-BACK_TILT * sc, 0.0, 0.0)
             g.rotation_euler.y = math.radians(rot * sc + (1 - sc) * 25 * (1 if k % 2 else -1))
             g.keyframe_insert('location', frame=f)
             g.keyframe_insert('scale', frame=f)
             g.keyframe_insert('rotation_euler', frame=f)
-
-    for name, y, f0, f1 in (("TalusBack", TALUS_Y[0], 30, 80), ("TalusFront", TALUS_Y[1], 40, 88)):
-        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
-        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-
-    scene.render.fps = FPS
-    scene.frame_start = 1
-    scene.frame_end = FRAME_END
-
-
-BACK_TILT_DEG = math.degrees(BACK_TILT)
 
 
 # --------------------------------------------------------------------------- main
@@ -305,21 +232,19 @@ def main():
     mats.update(step_materials())
 
     back_parts = build_book(mats)
-    rows = [build_row(name, y, h, n, mats[m], rng) for name, y, h, n, m, _ in ROWS]
-    by_name = {pv.name[:-5]: pv for pv in rows}
-    signs = [build_sign(mats, by_name[row], i, x, sh, w, h, tilt, board, deco)
+    rows = {name: build_row(name, y, h, n, mats[m], rng) for name, y, h, n, m, _ in ROWS}
+    signs = [build_sign(mats, rows[row], i, x, sh, w, h, tilt, board, deco)
              for i, (row, x, sh, w, h, tilt, board, deco) in enumerate(SIGNS)]
     petitions = [build_petition(mats, i) for i in range(len(PETITIONS))]
-    build_talus(mats, rng, y=TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'], name="TalusBack",
-                bow=0.003, valley=0.0)
-    build_talus(mats, rng, y=TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'], name="TalusFront",
-                bow=0.005, valley=0.35, valley_x=0.0, valley_w=0.08)
+    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'],
+                rise=(30, 80), bow=0.003, valley=0.0)
+    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'],
+                rise=(40, 88), bow=0.005, valley=0.35, valley_x=0.0, valley_w=0.08)
 
-    focus = link(bpy.data.objects.new("FocusCrowd", None))
-    focus.location = (0.0, -0.058, 0.035)
+    focus = group("FocusCrowd", location=(0.0, -0.058, 0.035))
     build_lights_world(scene)
-    build_camera(scene, focus)
-    animate(scene, back_parts, rows, signs, petitions)
+    macro_camera(scene, focus, 46, 4.5, (0.0, -0.35, 0.17), (0.0, -0.035, 0.068))
+    animate(back_parts, rows, signs, petitions)
     finish(scene, args)
 
 

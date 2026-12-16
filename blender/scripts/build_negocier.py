@@ -103,8 +103,7 @@ def profile_outline(h, mirror=False):
 
 
 def build_tower(mats, name, x0, x1, yf, depth, h, mat, deco):
-    pv = group(name + "Pivot")
-    pv.location = (0.0, yf, 0.0)
+    pv = group(name + "Pivot", location=(0.0, yf, 0.0))
     body = box(name, x0, x1, 0.0, depth, 0.0, h, mats[mat])
     bevel(body, 0.0004)
     child(body, pv, bake_size=1024 if h > 0.12 else 512, rough=0.88)
@@ -131,9 +130,7 @@ def build_tower(mats, name, x0, x1, yf, depth, h, mat, deco):
 
 
 def build_person(mats, name, x, y, rot, mirror, mat):
-    pv = group(name + "Pivot")
-    pv.location = (x, y, 0.0)
-    pv.rotation_euler.z = math.radians(rot)
+    pv = group(name + "Pivot", location=(x, y, 0.0), rotation=(0.0, 0.0, math.radians(rot)))
     pts = profile_outline(0.064, mirror)
     ob = mesh_from_polys(name, [[Vector((px, 0.0, pz)) for px, pz in pts]], mats[mat],
                          normal_hint=(0, -1, 0))
@@ -143,8 +140,7 @@ def build_person(mats, name, x, y, rot, mirror, mat):
 
 
 def build_table(mats):
-    pv = group("TablePivot")
-    pv.location = (0.0, TABLE_Y, 0.0)
+    pv = group("TablePivot", location=(0.0, TABLE_Y, 0.0))
     top = box("TableTop", -0.072, 0.072, 0.0, 0.028, TABLE_H, TABLE_H + 0.0016, mats['table'])
     bevel(top, 0.0003)
     child(top, pv, bake_size=1024, rough=0.78)
@@ -153,9 +149,7 @@ def build_table(mats):
 
     zt = TABLE_H + 0.0016
     # l'engagement : feuille posée, deux lignes, sceau de cire, stylo
-    doc = group("Agreement", parent=pv)
-    doc.location = (-0.002, 0.013, zt)
-    doc.rotation_euler.z = math.radians(4)
+    doc = group("Agreement", parent=pv, location=(-0.002, 0.013, zt), rotation=(0.0, 0.0, math.radians(4)))
     sheet = box("AgreementSheet", -0.017, 0.017, -0.011, 0.011, 0.0, 0.0003, mats['sheet'])
     child(sheet, doc, bake_size=256, rough=0.88)
     lines = mesh_from_polys("AgreementLines", [
@@ -167,20 +161,14 @@ def build_table(mats):
     solidify(lines, PAPER_T * 0.4, -1)
     child(lines, doc, bake_size=256)
 
-    seal_g = group("Seal", parent=doc)
-    seal_g.location = (0.0105, -0.0055, 0.0003)
-    rng = random.Random(7)
-    pts = [Vector(((0.0036 + rng.uniform(-0.0003, 0.0003)) * math.cos(math.tau * k / 28),
-                   (0.0036 + rng.uniform(-0.0003, 0.0003)) * math.sin(math.tau * k / 28), 0.0012))
-           for k in range(28)]
+    seal_g = group("Seal", parent=doc, location=(0.0105, -0.0055, 0.0003))
+    pts = circle(0.0036, 28, z=0.0012, jitter=0.0003, rng=random.Random(7))
     seal = mesh_from_polys("SealWax", [pts], mats['seal'], normal_hint=(0, 0, 1))
     solidify(seal, 0.0012, -1)
     bevel(seal, 0.0004, 3)
     child(seal, seal_g, bake_size=256, rough=0.45)
 
-    pen_g = group("Pen", parent=pv)
-    pen_g.location = (0.030, 0.012, zt + 0.0011)
-    pen_g.rotation_euler.z = math.radians(-18)
+    pen_g = group("Pen", parent=pv, location=(0.030, 0.012, zt + 0.0011), rotation=(0.0, 0.0, math.radians(-18)))
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0011, depth=0.030,
                                         rotation=(0.0, math.radians(90), 0.0))
     pen = bpy.context.active_object
@@ -222,63 +210,15 @@ def build_bubble(mats, i, u, v, side):
 
 def build_lights_world(scene):
     # Lumière de bureau : soleil neutre depuis l'avant-droite, ombres vers la gauche et le fond
-    sd = bpy.data.lights.new("OfficeSun", 'SUN')
-    sd.color = (1.0, 0.97, 0.92)
-    sd.energy = 3.2
-    sd.angle = math.radians(4.0)
-    so = link(bpy.data.objects.new("OfficeSun", sd))
-    so.rotation_euler = Vector((-0.74, 0.36, -0.57)).normalized().to_track_quat('-Z', 'Y').to_euler()
-
-    fd = bpy.data.lights.new("SoftFill", 'AREA')
-    fd.shape = 'DISK'
-    fd.size = 0.6
-    fd.color = (0.92, 0.95, 1.0)
-    fd.energy = 1.4
-    fo = link(bpy.data.objects.new("SoftFill", fd))
-    fo.location = (-0.18, -0.30, 0.34)
-    look_at(fo, (0.0, -0.05, 0.05))
-
-    world = bpy.data.worlds.new("Office")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
-    bg.inputs['Color'].default_value = (0.22, 0.23, 0.25, 1)
-    bg.inputs['Strength'].default_value = 1.0
-    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
-
-
-def build_camera(scene, focus):
-    cd = bpy.data.cameras.new("Macro")
-    cd.lens = 42
-    cd.sensor_fit = 'VERTICAL'
-    cd.sensor_height = 36
-    cd.clip_start = 0.005
-    cd.dof.use_dof = True
-    cd.dof.focus_object = focus
-    cd.dof.aperture_fstop = 6.3
-    cd.dof.aperture_blades = 7
-    co = link(bpy.data.objects.new("Macro", cd))
-    co.location = (0.0, -0.35, 0.178)
-    look_at(co, (0.0, -0.042, 0.068))
-    scene.camera = co
+    sun_light("OfficeSun", (1.0, 0.97, 0.92), 3.2, 4.0, (-0.74, 0.36, -0.57))
+    area_light("SoftFill", (0.92, 0.95, 1.0), 1.4, 0.6, (-0.18, -0.30, 0.34), (0.0, -0.05, 0.05))
+    world(scene, "Office", (0.22, 0.23, 0.25))
 
 
 # ----------------------------------------------------------------------- animation
 
-def pop_up(pv, f0, f1, depth_axis=None):
-    key(pv, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-    if depth_axis is not None:     # la profondeur se déplie avec la pièce (carton plié)
-        key(pv, 'scale', [(1, 0.06), (f0, 0.06), (f1, 1.0)], depth_axis)
-
-
-def animate(scene, back_parts, towers, people, table, seal, pen, bubbles):
-    _, _, _, center = back_frame()
-    O = bpy.data.objects
-    back = pivot("BackPagePivot", (0, center.y, center.z), back_parts)
-    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+def animate(back_parts, towers, people, table, seal, pen, bubbles):
+    back_page(back_parts)
 
     for pv, (*_, (f0, f1)) in zip(towers, TOWERS):
         pop_up(pv, f0, f1, depth_axis=1)
@@ -292,17 +232,7 @@ def animate(scene, back_parts, towers, people, table, seal, pen, bubbles):
 
     # Les bulles s'ouvrent l'une après l'autre (léger rebond)
     for g, (*_, (f0, f1, f2)) in zip(bubbles, BUBBLES):
-        for f, sc in ((1, 0.02), (f0, 0.02), (f1, 1.08), (f2, 1.0)):
-            g.scale = (sc,) * 3
-            g.keyframe_insert('scale', frame=f)
-
-    for name, y, f0, f1 in (("TalusBack", TALUS_Y[0], 30, 80), ("TalusFront", TALUS_Y[1], 40, 88)):
-        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
-        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-
-    scene.render.fps = FPS
-    scene.frame_start = 1
-    scene.frame_end = FRAME_END
+        key(g, 'scale', [(1, 0.02), (f0, 0.02), (f1, 1.08), (f2, 1.0)])
 
 
 # --------------------------------------------------------------------------- main
@@ -321,16 +251,15 @@ def main():
     people = [build_person(mats, n, x, y, rot, mir, m) for n, x, y, rot, mir, m, _ in PEOPLE]
     table, seal, pen = build_table(mats)
     bubbles = [build_bubble(mats, i, u, v, side) for i, (u, v, side, _) in enumerate(BUBBLES)]
-    build_talus(mats, rng, y=TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'], name="TalusBack",
-                bow=0.003, valley=0.5, valley_x=0.0, valley_w=0.08)
-    build_talus(mats, rng, y=TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'], name="TalusFront",
-                bow=0.005, valley=0.55, valley_x=0.0, valley_w=0.08)
+    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'],
+                rise=(30, 80), bow=0.003, valley=0.5, valley_x=0.0, valley_w=0.08)
+    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'],
+                rise=(40, 88), bow=0.005, valley=0.55, valley_x=0.0, valley_w=0.08)
 
-    focus = link(bpy.data.objects.new("FocusTable", None))
-    focus.location = (0.0, -0.074, 0.034)
+    focus = group("FocusTable", location=(0.0, -0.074, 0.034))
     build_lights_world(scene)
-    build_camera(scene, focus)
-    animate(scene, back_parts, towers, people, table, seal, pen, bubbles)
+    macro_camera(scene, focus, 42, 6.3, (0.0, -0.35, 0.178), (0.0, -0.042, 0.068))
+    animate(back_parts, towers, people, table, seal, pen, bubbles)
     finish(scene, args)
 
 

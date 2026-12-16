@@ -44,13 +44,11 @@ SCROLL = dict(u=0.0, v=0.170, w=0.074, h=0.044)
 
 def step_materials():
     P = paper_material
-    card = dict(rough=0.86, tone_var=0.12, bump=0.6, bump_dist=0.0001, fiber_scale=900,
-                flecks=0.15, translucency=0.03, sss=0.0)
     return {
-        'tier0': P("Tier0", (0.040, 0.041, 0.178), **card),         # #393a75
-        'tier1': P("Tier1", (0.078, 0.087, 0.392), **card),         # #4f53a8
-        'tier2': P("Tier2", (0.115, 0.138, 0.693), **card),         # #5f68d9
-        'tier3': P("Tier3", (0.223, 0.254, 0.823), **card),         # #828aea
+        'tier0': P("Tier0", (0.040, 0.041, 0.178), **CARD),         # #393a75
+        'tier1': P("Tier1", (0.078, 0.087, 0.392), **CARD),         # #4f53a8
+        'tier2': P("Tier2", (0.115, 0.138, 0.693), **CARD),         # #5f68d9
+        'tier3': P("Tier3", (0.223, 0.254, 0.823), **CARD),         # #828aea
         'aisle': P("AisleCream", (0.95, 0.89, 0.72), rough=0.86, tone_var=0.05, bump=0.3,
                    translucency=0.05, sss=0.0),                      # #fef7e2
         'tribune': P("TribuneDark", (0.014, 0.013, 0.016), rough=0.78, tone_var=0.15, bump=0.5,
@@ -90,8 +88,7 @@ def half_ring(r_out, r_in, n=48, y=0.0):
 
 
 def build_tier(mats, i, r_out, y, mat):
-    pv = group(f"Tier{i}Pivot")
-    pv.location = (0.0, y, 0.0)
+    pv = group(f"Tier{i}Pivot", location=(0.0, y, 0.0))
     r_in = r_out - RING_W
     ring = mesh_from_polys(f"Tier{i}", [half_ring(r_out, r_in)], mats[mat], normal_hint=(0, -1, 0))
     solidify(ring, 0.0012, -1)
@@ -112,8 +109,7 @@ def build_tier(mats, i, r_out, y, mat):
 
 
 def build_tribune(mats):
-    pv = group("TribunePivot")
-    pv.location = (0.0, -0.090, 0.0)
+    pv = group("TribunePivot", location=(0.0, -0.090, 0.0))
     w0, w1, h, d = 0.0125, 0.0095, 0.018, 0.012     # demi-largeurs bas / haut, hauteur, profondeur
     front = mesh_from_polys("Tribune", [[Vector((-w0, 0.0, 0.0)), Vector((w0, 0.0, 0.0)),
                                          Vector((w1, 0.0, h)), Vector((-w1, 0.0, h))]],
@@ -150,8 +146,7 @@ def build_scroll(mats):
     child(lo, sheet_g, bake_size=256)
 
     for name, x in (("RollerLeft", 0.0), ("RollerRight", W)):
-        rg = group(name + "Pivot", parent=g)
-        rg.location = (x, 0.0, 0.002)
+        rg = group(name + "Pivot", parent=g, location=(x, 0.0, 0.002))
         bpy.ops.mesh.primitive_cylinder_add(vertices=20, radius=0.0032, depth=H + 0.008,
                                             rotation=(math.radians(90), 0.0, 0.0))
         r = bpy.context.active_object
@@ -160,12 +155,8 @@ def build_scroll(mats):
         bevel(r, 0.0006, 2)
         child(r, rg, bake_size=256, rough=0.8)
 
-    seal_g = group("ScrollSeal", parent=g)
-    seal_g.location = (W - 0.015, -H / 2 + 0.010, 0.0012)
-    rng = random.Random(11)
-    pts = [Vector(((0.0068 + rng.uniform(-0.0004, 0.0004)) * math.cos(math.tau * k / 32),
-                   (0.0068 + rng.uniform(-0.0004, 0.0004)) * math.sin(math.tau * k / 32), 0.0))
-           for k in range(32)]
+    seal_g = group("ScrollSeal", parent=g, location=(W - 0.015, -H / 2 + 0.010, 0.0012))
+    pts = circle(0.0068, 32, jitter=0.0004, rng=random.Random(11))
     seal = mesh_from_polys("ScrollSealWax", [pts], mats['seal'], normal_hint=(0, 0, 1))
     solidify(seal, 0.0013, -1)
     bevel(seal, 0.0004, 3)
@@ -189,8 +180,7 @@ def build_rays(mats):
     hub = group("RaysHub", matrix=origin)
     pivots = []
     for i, ang in enumerate(RAYS):
-        rp = group(f"RayPivot{i}", parent=hub)
-        rp.rotation_euler.z = math.radians(ang)
+        rp = group(f"RayPivot{i}", parent=hub, rotation=(0.0, 0.0, math.radians(ang)))
         L = 0.098 if abs(ang) < 30 else 0.135      # les rayons centraux s'arrêtent sous le texte
         tri = mesh_from_polys(f"Ray{i}", [[Vector((-0.0015, 0.05, 0.0)), Vector((0.0015, 0.05, 0.0)),
                                            Vector((0.010, L, 0.0)), Vector((-0.010, L, 0.0))]],
@@ -205,83 +195,30 @@ def build_rays(mats):
 
 def build_lights_world(scene):
     # Plein jour : soleil chaud depuis l'avant-gauche, haut
-    sd = bpy.data.lights.new("NoonSun", 'SUN')
-    sd.color = (1.0, 0.93, 0.80)
-    sd.energy = 3.4
-    sd.angle = math.radians(4.0)
-    so = link(bpy.data.objects.new("NoonSun", sd))
-    so.rotation_euler = Vector((0.50, 0.45, -0.74)).normalized().to_track_quat('-Z', 'Y').to_euler()
-
-    fd = bpy.data.lights.new("SkyFill", 'AREA')
-    fd.shape = 'DISK'
-    fd.size = 0.6
-    fd.color = (0.85, 0.90, 1.0)
-    fd.energy = 1.4
-    fo = link(bpy.data.objects.new("SkyFill", fd))
-    fo.location = (0.12, -0.30, 0.36)
-    look_at(fo, (0.0, -0.05, 0.05))
-
-    world = bpy.data.worlds.new("Noon")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
-    bg.inputs['Color'].default_value = (0.24, 0.24, 0.26, 1)
-    bg.inputs['Strength'].default_value = 1.0
-    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
-
-
-def build_camera(scene, focus):
-    cd = bpy.data.cameras.new("Macro")
-    cd.lens = 42
-    cd.sensor_fit = 'VERTICAL'
-    cd.sensor_height = 36
-    cd.clip_start = 0.005
-    cd.dof.use_dof = True
-    cd.dof.focus_object = focus
-    cd.dof.aperture_fstop = 5.6
-    cd.dof.aperture_blades = 7
-    co = link(bpy.data.objects.new("Macro", cd))
-    co.location = (0.0, -0.36, 0.15)
-    look_at(co, (0.0, -0.035, 0.075))
-    scene.camera = co
+    sun_light("NoonSun", (1.0, 0.93, 0.80), 3.4, 4.0, (0.50, 0.45, -0.74))
+    area_light("SkyFill", (0.85, 0.90, 1.0), 1.4, 0.6, (0.12, -0.30, 0.36), (0.0, -0.05, 0.05))
+    world(scene, "Noon", (0.24, 0.24, 0.26))
 
 
 # ----------------------------------------------------------------------- animation
 
-def animate(scene, back_parts, hub, tiers, tribune, scroll, sheet_g, roller_r, seal_g, rays):
-    _, _, _, center = back_frame()
-    O = bpy.data.objects
+def animate(back_parts, hub, tiers, tribune, scroll, sheet_g, roller_r, seal_g, rays):
     # rayons et texte sont collés sur la page du fond : ils suivent sa charnière
-    back = pivot("BackPagePivot", (0, center.y, center.z), back_parts + [hub, scroll])
-    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+    back_page(back_parts + [hub, scroll])
 
     for pv, (*_, (f0, f1)) in zip(tiers, TIERS):
-        key(pv, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-    key(tribune, 'rotation_euler', [(1, math.radians(-89)), (45, math.radians(-89)), (80, 0.0)], 0)
-    key(tribune, 'scale', [(1, 0.06), (45, 0.06), (80, 1.0)], 1)
+        pop_up(pv, f0, f1)
+    pop_up(tribune, 45, 80, depth_axis=1)
 
     # Le texte se déroule (feuille étirée depuis le bord gauche, rouleau droit qui glisse)
     W = SCROLL['w']
     key(sheet_g, 'scale', [(1, 0.02), (70, 0.02), (95, 1.0)], 0)
     key(roller_r, 'location', [(1, W * 0.02), (70, W * 0.02), (95, W)], 0)
-    for f, sc in ((1, 0.02), (95, 0.02), (101, 1.15), (105, 1.0)):     # puis le sceau
-        seal_g.scale = (sc,) * 3
-        seal_g.keyframe_insert('scale', frame=f)
+    key(seal_g, 'scale', [(1, 0.02), (95, 0.02), (101, 1.15), (105, 1.0)])     # puis le sceau
     # Les rayons s'ouvrent pour finir
     for rp, ang in rays:            # ils poussent depuis l'hémicycle en s'ouvrant
         key(rp, 'rotation_euler', [(1, 0.0), (96, 0.0), (116, math.radians(ang))], 2)
         key(rp, 'scale', [(1, 0.02), (96, 0.02), (116, 1.0)], 1)
-
-    for name, y, f0, f1 in (("TalusBack", TALUS_Y[0], 30, 80), ("TalusFront", TALUS_Y[1], 40, 88)):
-        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
-        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-
-    scene.render.fps = FPS
-    scene.frame_start = 1
-    scene.frame_end = FRAME_END
 
 
 # --------------------------------------------------------------------------- main
@@ -299,16 +236,15 @@ def main():
     tiers = [build_tier(mats, i, r, y, m) for i, (r, y, m, _) in enumerate(TIERS)]
     tribune = build_tribune(mats)
     scroll, sheet_g, roller_r, seal_g = build_scroll(mats)
-    build_talus(mats, rng, y=TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'], name="TalusBack",
-                bow=0.003, valley=0.5, valley_x=0.0, valley_w=0.08)
-    build_talus(mats, rng, y=TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'], name="TalusFront",
-                bow=0.005, valley=0.55, valley_x=0.0, valley_w=0.08)
+    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.010, amp=0.004, mat=mats['talus2'],
+                rise=(30, 80), bow=0.003, valley=0.5, valley_x=0.0, valley_w=0.08)
+    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.018, amp=0.007, mat=mats['talus'],
+                rise=(40, 88), bow=0.005, valley=0.55, valley_x=0.0, valley_w=0.08)
 
-    focus = link(bpy.data.objects.new("FocusHemicycle", None))
-    focus.location = (0.0, -0.06, 0.03)
+    focus = group("FocusHemicycle", location=(0.0, -0.06, 0.03))
     build_lights_world(scene)
-    build_camera(scene, focus)
-    animate(scene, back_parts, hub, tiers, tribune, scroll, sheet_g, roller_r, seal_g, rays)
+    macro_camera(scene, focus, 42, 5.6, (0.0, -0.36, 0.15), (0.0, -0.035, 0.075))
+    animate(back_parts, hub, tiers, tribune, scroll, sheet_g, roller_r, seal_g, rays)
     finish(scene, args)
 
 

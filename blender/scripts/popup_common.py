@@ -11,7 +11,6 @@ en y = 0, page du fond inclinée de BACK_TILT au-delà de la verticale, caméra 
 import argparse
 import math
 import os
-import random
 import sys
 
 import bmesh
@@ -55,13 +54,29 @@ BLACK_T = 0.0005       # papier noir ou gris fin (talus)
 # Timeline commune : image 1 = livre presque fermé, FRAME_END = pose de référence
 FPS = 24
 FRAME_END = 120
+BACK_START = math.radians(85)    # page du fond à l'image 1 : presque refermée
+
+# Marque-pages : couleurs linéaires des cinq étapes (couverture et page don) ;
+# aucun #ff6028, réservé au don
+STEP_COLORS = (
+    (0.58, 0.058, 0.008),     # 1 Enquêter   #c94417
+    (0.11, 0.14, 0.69),       # 2 Révéler    #5f68d9
+    (0.86, 0.86, 0.84),       # 3 Mobiliser  blanc
+    (0.97, 0.76, 0.23),       # 4 Négocier   #fce283
+    (0.22, 0.25, 0.82),       # 5 Légiférer  #828aea
+)
 
 
 # ------------------------------------------------------------------------- helpers
 
 def reset():
+    """Scène vide sur la timeline commune."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    return bpy.context.scene
+    scene = bpy.context.scene
+    scene.render.fps = FPS
+    scene.frame_start = 1
+    scene.frame_end = FRAME_END
+    return scene
 
 
 def link(ob):
@@ -143,25 +158,56 @@ def set_in(node, name, value):
 
 # ---------------------------------------------------------- pièces en repère local
 
-def group(name, parent=None, matrix=None):
+def group(name, parent=None, matrix=None, location=None, rotation=None):
+    """Empty : groupe, pivot animé ou repère (mise au point, ancre HTML).
+    rotation : euler (radians)."""
     g = link(bpy.data.objects.new(name, None))
     g.empty_display_size = 0.01
     if parent:
         g.parent = parent
     if matrix is not None:
         g.matrix_basis = matrix
+    if location is not None:
+        g.location = location
+    if rotation is not None:
+        g.rotation_euler = rotation
     return g
 
 
-def child(ob, parent, bake_size=None, rough=None, role=None):
-    """Pièce construite en coordonnées locales du groupe (pas de parent inverse)."""
-    ob.parent = parent
+def tag(ob, bake_size=None, rough=None, role=None):
+    """Propriétés lues par bake_export.py : taille du bake, roughness, rôle."""
     if bake_size:
         ob["bake_size"] = bake_size
     if rough is not None:
         ob["rough"] = rough
     if role:
         ob["role"] = role
+    return ob
+
+
+def child(ob, parent, bake_size=None, rough=None, role=None):
+    """Pièce construite en coordonnées locales du groupe (pas de parent inverse)."""
+    ob.parent = parent
+    return tag(ob, bake_size, rough, role)
+
+
+def circle(r, n, cx=0.0, cy=0.0, z=0.0, jitter=0.0, rng=None):
+    """Cercle de n points dans le plan (x, y) ; jitter : rayon tremblé (découpe à la main),
+    tiré deux fois par point (x puis y)."""
+    rad = (lambda: r + rng.uniform(-jitter, jitter)) if jitter else (lambda: r)
+    return [Vector((cx + rad() * math.cos(math.tau * k / n), cy + rad() * math.sin(math.tau * k / n), z))
+            for k in range(n)]
+
+
+def cutter_object(name, bm, parent=None):
+    """Objet coupant (Boolean) tiré d'un bmesh : invisible au rendu, filaire dans la vue."""
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    ob = link(bpy.data.objects.new(name, me))
+    ob.parent = parent
+    ob.hide_render = True
+    ob.display_type = 'WIRE'
     return ob
 
 
@@ -366,6 +412,17 @@ def vellum_material():
                           trans_tint=1.0)
 
 
+# Carton de couleur des pièces découpées (foule, gradins)
+CARD = dict(rough=0.86, tone_var=0.12, bump=0.6, bump_dist=0.0001, fiber_scale=900,
+            flecks=0.15, translucency=0.03, sss=0.0)
+
+
+def tab_materials():
+    """Papiers des cinq marque-pages, aux couleurs des étapes : {'tab0': …, 'tab4': …}."""
+    return {f'tab{i}': paper_material(f"TabPaper{i}", col, rough=0.82, tone_var=0.06, bump=0.3,
+                                      translucency=0.08, sss=0.0)
+            for i, col in enumerate(STEP_COLORS)}
+
 
 def book_materials():
     """Matières du livre lui-même, identiques à toutes les étapes."""
@@ -377,7 +434,6 @@ def book_materials():
         'cloth': cloth_material(),
         'table': table_material(),
     }
-
 
 
 # ------------------------------------------------------------------------ geometry
@@ -393,6 +449,17 @@ def back_frame():
     center = Vector((0.0, cy, GUTTER_R))
     t2 = center - GUTTER_R * n
     return t2, d, n, center
+
+
+def page_matrix():
+    """Repère de la page du fond (u = x, v = vers le haut de la page, w = normale caméra)."""
+    t2, d, n, _ = back_frame()
+    rot = Matrix((
+        (1.0, 0.0, 0.0),
+        (0.0, d.y, n.y),
+        (0.0, d.z, n.z),
+    )).to_4x4()
+    return Matrix.Translation(t2) @ rot
 
 
 def spread_profile():
@@ -411,7 +478,6 @@ def spread_profile():
 
 
 def build_book(mats, cutter=None):
-    t2, d, n, _ = back_frame()
     prof = spread_profile()
     x0, x1 = -PAGE_W / 2, PAGE_W / 2
 
@@ -433,33 +499,23 @@ def build_book(mats, cutter=None):
 
     # Bloc de pages du bas
     top = -SHEET_T
-    for ob in (box("BlockBottom", x0 + 0.002, x1 - 0.002, -PAGE_D + 0.001, -0.004,
-                   top - BLOCK_T, top, mats['edge']),
-               box("CoverBottom", x0 - 0.004, x1 + 0.004, -PAGE_D - 0.004, 0.004,
-                   top - BLOCK_T - COVER_T, top - BLOCK_T, mats['cloth'])):
-        ob["bake_size"] = 512
-        ob["rough"] = 0.93
+    tag(box("BlockBottom", x0 + 0.002, x1 - 0.002, -PAGE_D + 0.001, -0.004,
+            top - BLOCK_T, top, mats['edge']), bake_size=512, rough=0.93)
+    tag(box("CoverBottom", x0 - 0.004, x1 + 0.004, -PAGE_D - 0.004, 0.004,
+            top - BLOCK_T - COVER_T, top - BLOCK_T, mats['cloth']), bake_size=512, rough=0.93)
 
     # Bloc de pages du fond : construit dans le repère (u, v, w) puis placé
-    rot = Matrix((
-        (1.0, 0.0, 0.0),
-        (0.0, d.y, n.y),
-        (0.0, d.z, n.z),
-    )).to_4x4()
-    m = Matrix.Translation(t2) @ rot
+    m = page_matrix()
     bb = box("BlockBack", x0 + 0.002, x1 - 0.002, 0.004, PAGE_D - 0.011,
              -SHEET_T - BLOCK_T, -SHEET_T, mats['edge'])
     bb.matrix_world = m
     cb = box("CoverBack", x0 - 0.004, x1 + 0.004, -0.004, PAGE_D - 0.006,
              -SHEET_T - BLOCK_T - COVER_T, -SHEET_T - BLOCK_T, mats['cloth'])
     cb.matrix_world = m
-    if cutter:
-        bool_cut(bb, cutter)
-        bool_cut(cb, cutter)
-    back_parts = [sheet_back, bb, cb]
     for ob in (bb, cb):
-        ob["bake_size"] = 512
-        ob["rough"] = 0.93
+        tag(ob, bake_size=512, rough=0.93)
+        if cutter:
+            bool_cut(ob, cutter)
 
     # Dos (spine) arrondi sous la pliure
     spine = box("Spine", x0 - 0.004, x1 + 0.004, -0.010, 0.010,
@@ -467,9 +523,8 @@ def build_book(mats, cutter=None):
     spine.location.y = 0.004
 
     # Table
-    tbl = box("Table", -1.0, 1.0, -1.0, 1.0, -0.06, top - BLOCK_T - COVER_T - 0.0001,
-              mats['table'])
-    return back_parts
+    box("Table", -1.0, 1.0, -1.0, 1.0, -0.06, top - BLOCK_T - COVER_T - 0.0001, mats['table'])
+    return [sheet_back, bb, cb]
 
 
 def bool_cut(ob, cutter):
@@ -477,9 +532,10 @@ def bool_cut(ob, cutter):
     m.operation = 'DIFFERENCE'
     m.object = cutter
     m.solver = 'EXACT'
+    return m
 
-def talus_profile(rng, x0, x1, base_h, amp, n=90, blades=0, valley=0.0,
-                  valley_x=0.004, valley_w=0.075):
+
+def talus_profile(rng, x0, x1, base_h, amp, valley=0.0, valley_x=0.004, valley_w=0.075, n=90):
     xs = [x0 + (x1 - x0) * i / (n - 1) for i in range(n)]
     ph = [rng.uniform(0, math.tau) for _ in range(3)]
     hs = []
@@ -491,23 +547,15 @@ def talus_profile(rng, x0, x1, base_h, amp, n=90, blades=0, valley=0.0,
         t = min(1.0, abs(x - valley_x) / valley_w)
         h *= 1.0 - valley * (1.0 - t * t * (3 - 2 * t))
         hs.append(max(0.003, h))
-    pts = list(zip(xs, hs))
-    if blades:
-        # quelques touffes d'herbe découpées (pointes), insérées dans le profil
-        out = []
-        for i, (x, h) in enumerate(pts):
-            out.append((x, h))
-            if i < len(pts) - 1 and rng.random() < blades:
-                xm = (x + pts[i + 1][0]) / 2
-                out.append((xm, h + rng.uniform(0.003, 0.008)))
-        pts = out
-    return pts
+    return list(zip(xs, hs))
 
 
-def build_talus(mats, rng, y, base_h, amp, mat, name, bow=0.004, blades=0.0, valley=0.0,
+def build_talus(rng, name, y, base_h, amp, mat, rise, bow=0.004, valley=0.0,
                 valley_x=0.004, valley_w=0.075):
+    """Talus découpé au premier plan, pied replié collé sur la page. Il se relève entre
+    les images rise = (f0, f1) autour de son pied ; retourne son pivot."""
     x0, x1 = -PAGE_W / 2 + 0.004, PAGE_W / 2 - 0.004
-    prof = talus_profile(rng, x0, x1, base_h, amp, blades=blades, valley=valley,
+    prof = talus_profile(rng, x0, x1, base_h, amp, valley=valley,
                          valley_x=valley_x, valley_w=valley_w)
     # bande verticale découpée : une face par segment (pied à z=0)
     polys = []
@@ -518,8 +566,7 @@ def build_talus(mats, rng, y, base_h, amp, mat, name, bow=0.004, blades=0.0, val
                       Vector((xb, yb, hb)), Vector((xa, ya, ha))])
     t = mesh_from_polys(name, polys, mat, normal_hint=(0, -1, 0))
     solidify(t, BLACK_T, +1)
-    t["bake_size"] = 1024
-    t["rough"] = 0.8
+    tag(t, bake_size=1024, rough=0.8)
     # pied replié vers l'arrière (pli de maintien)
     foot = []
     for (xa, _), (xb, _) in zip(prof[:-1], prof[1:]):
@@ -529,13 +576,13 @@ def build_talus(mats, rng, y, base_h, amp, mat, name, bow=0.004, blades=0.0, val
                      Vector((xb, yb + 0.008, 0.00005)), Vector((xa, ya + 0.008, 0.00005))])
     f = mesh_from_polys(name + "Foot", foot, mat, normal_hint=(0, 0, 1))
     solidify(f, BLACK_T, +1)
-    f["bake_size"] = 256
-    return t
-
+    tag(f, bake_size=256)
+    pv = pivot(name + "Pivot", (0, y, 0), [t])
+    pop_up(pv, *rise)
+    return pv
 
 
 # ----------------------------------------------------------------------- animation
-
 
 def pivot(name, location, children):
     """Empty-charnière ; les enfants gardent leur position monde (transforms locaux
@@ -551,17 +598,137 @@ def pivot(name, location, children):
     return pv
 
 
-def key(ob, path, frames_values, index=-1):
-    """frames_values : [(frame, value)] ; value scalaire appliquée à path[index]."""
+def key(target, path, frames_values, index=None):
+    """Clés [(image, valeur)] sur target.path ; target : objet, ses données (ob.data.energy)
+    ou un socket (default_value). Avec index, la valeur va dans path[index] ; sinon dans
+    tout path (échelle uniforme). Jamais d'échelle à 0 : l'export glTF inverse la matrice
+    du parent à l'image 1 ; descendre à 0,02."""
     for f, v in frames_values:
-        if path == 'energy':
-            ob.data.energy = v
-            ob.data.keyframe_insert('energy', frame=f)
-            continue
-        getattr(ob, path)[index] = v
-        ob.keyframe_insert(path, index=index, frame=f)
+        if index is None:
+            cur = getattr(target, path)
+            setattr(target, path, (v,) * len(cur) if hasattr(cur, '__len__') else v)
+            target.keyframe_insert(path, frame=f)
+        else:
+            getattr(target, path)[index] = v
+            target.keyframe_insert(path, index=index, frame=f)
+
+
+def pop_up(pv, f0, f1, depth_axis=None, end=0.0):
+    """La pièce, couchée sur la page jusqu'à l'image f0, se relève autour de son pied jusqu'à
+    l'image f1 (angle final end) ; depth_axis : sa profondeur se déplie avec elle (carton plié)."""
+    key(pv, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, end)], 0)
+    if depth_axis is not None:
+        key(pv, 'scale', [(1, 0.06), (f0, 0.06), (f1, 1.0)], depth_axis)
+
+
+def back_page(children, opening=True):
+    """Charnière de la page du fond, au centre de la pliure, avec ce qui y est collé.
+    opening : elle se relève de BACK_START à 0 entre les images 1 et 60."""
+    _, _, _, center = back_frame()
+    back = pivot("BackPagePivot", (0, center.y, center.z), children)
+    if opening:
+        key(back, 'rotation_euler', [(1, BACK_START), (60, 0.0)], 0)
+    return back
+
+
+# ----------------------------------------------------------------- lumière, caméra
+
+def sun_light(name, color, energy, angle_deg, direction):
+    """Soleil (ou lune) ; direction : sens de propagation de la lumière."""
+    ld = bpy.data.lights.new(name, 'SUN')
+    ld.color = color
+    ld.energy = energy
+    ld.angle = math.radians(angle_deg)
+    ob = link(bpy.data.objects.new(name, ld))
+    ob.rotation_euler = Vector(direction).normalized().to_track_quat('-Z', 'Y').to_euler()
+    return ob
+
+
+def area_light(name, color, energy, size, location, target, shape='DISK'):
+    ld = bpy.data.lights.new(name, 'AREA')
+    ld.shape = shape
+    ld.size = size
+    ld.color = color
+    ld.energy = energy
+    ob = link(bpy.data.objects.new(name, ld))
+    ob.location = location
+    look_at(ob, target)
+    return ob
+
+
+def spot_light(name, color, energy, size_deg, blend, soft, location, target):
+    ld = bpy.data.lights.new(name, 'SPOT')
+    ld.color = color
+    ld.energy = energy
+    ld.spot_size = math.radians(size_deg)
+    ld.spot_blend = blend
+    ld.shadow_soft_size = soft
+    ob = link(bpy.data.objects.new(name, ld))
+    ob.location = location
+    look_at(ob, target)
+    return ob
+
+
+def world(scene, name, color, strength=1.0):
+    """Fond uni ; retourne le socket Strength (animable)."""
+    w = bpy.data.worlds.new(name)
+    scene.world = w
+    if w.node_tree is None:
+        w.use_nodes = True
+    nt = w.node_tree
+    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
+    bg.inputs['Color'].default_value = (*color, 1)
+    bg.inputs['Strength'].default_value = strength
+    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
+    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
+    return bg.inputs['Strength']
+
+
+def night_sky(scene):
+    """La nuit de l'étape 1, reprise par la couverture (raccord au fondu) : lune froide haute,
+    derrière à droite, assez haute pour passer au-dessus de la page du fond (contre-jour sur
+    toits, arêtes et talus) ; grand ciel froid et doux côté caméra ; fond bleu très faible.
+    Retourne la lune, le ciel et le socket Strength du fond."""
+    moon = sun_light("MoonRim", (0.60, 0.74, 1.0), 5.0, 1.5, (-0.30, -0.33, -0.89))
+    strength = world(scene, "Night", (0.006, 0.010, 0.032))
+    fill = area_light("SkyFill", (0.36, 0.50, 0.95), 0.55, 0.5, (-0.30, -0.22, 0.30), (0.0, -0.05, 0.05))
+    return moon, fill, strength
+
+
+def macro_camera(scene, focus, lens, fstop, location=None, target=None):
+    """Caméra macro (capteur vertical 36 mm), mise au point sur focus. Sans location,
+    c'est l'animation qui la place."""
+    cd = bpy.data.cameras.new("Macro")
+    cd.lens = lens
+    cd.sensor_fit = 'VERTICAL'
+    cd.sensor_height = 36
+    cd.clip_start = 0.005
+    cd.dof.use_dof = True
+    cd.dof.focus_object = focus
+    cd.dof.aperture_fstop = fstop
+    cd.dof.aperture_blades = 7
+    cam = link(bpy.data.objects.new("Macro", cd))
+    if location is not None:
+        cam.location = location
+        look_at(cam, target)
+    scene.camera = cam
+    return cam
+
 
 # ------------------------------------------------------------------------- render
+
+def use_metal_gpu(scene):
+    """Cycles sur le GPU (Metal) ; repli CPU si indisponible."""
+    try:
+        prefs = bpy.context.preferences.addons['cycles'].preferences
+        prefs.compute_device_type = 'METAL'
+        prefs.get_devices()
+        for dev in prefs.devices:
+            dev.use = dev.type == 'METAL'
+        scene.cycles.device = 'GPU'
+    except Exception as e:  # pragma: no cover
+        print("[warn] GPU unavailable, CPU render:", e)
+
 
 def setup_render(scene, args):
     scene.render.engine = 'CYCLES'
@@ -574,15 +741,7 @@ def setup_render(scene, args):
     scene.render.film_transparent = False
 
     cy = scene.cycles
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'
-        prefs.get_devices()
-        for dev in prefs.devices:
-            dev.use = dev.type == 'METAL'
-        cy.device = 'GPU'
-    except Exception as e:  # pragma: no cover
-        print("[warn] GPU unavailable, CPU render:", e)
+    use_metal_gpu(scene)
     cy.samples = args.samples
     cy.use_adaptive_sampling = True
     cy.adaptive_threshold = 0.008
@@ -644,7 +803,7 @@ def setup_compositor(scene):
         print("[warn] compositor skipped:", e)
 
 
-def film_finish(path, amount=0.02, seed=0):
+def film_finish(path, amount=0.022, seed=0):
     """Finition film appliquée au PNG (espace d'affichage, après AgX) :
     split-tone (ombres froides, hautes lumières chaudes), vignettage doux,
     grain gaussien légèrement flouté, plus fort dans les tons moyens."""
@@ -677,17 +836,6 @@ def film_finish(path, amount=0.02, seed=0):
     bpy.data.images.remove(img)
 
 
-def page_matrix():
-    """Repère de la page du fond (u = x, v = vers le haut de la page, w = normale caméra)."""
-    t2, d, n, _ = back_frame()
-    rot = Matrix((
-        (1.0, 0.0, 0.0),
-        (0.0, d.y, n.y),
-        (0.0, d.z, n.z),
-    )).to_4x4()
-    return Matrix.Translation(t2) @ rot
-
-
 def finish(scene, args):
     """Pose demandée, réglages de rendu, sauvegarde du .blend, puis rendu + finition."""
     scene.frame_set(args.frame if args.frame else scene.frame_end)
@@ -704,6 +852,6 @@ def finish(scene, args):
         os.makedirs(os.path.dirname(out), exist_ok=True)
         scene.render.filepath = out
         bpy.ops.render.render(write_still=True)
-        film_finish(out, amount=0.022, seed=args.seed)
+        film_finish(out, seed=args.seed)
         print("[ok] rendered", out)
 

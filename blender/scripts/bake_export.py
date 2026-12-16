@@ -2,7 +2,7 @@
 
 Usage (depuis la racine du dépôt, après build_<etape>.py --no-render) :
     /Applications/Blender.app/Contents/MacOS/Blender -b blender/<etape>.blend \
-        -P blender/scripts/bake_export.py -- --out web/assets/<etape>.glb [--tex-scale 1.0]
+        -P blender/scripts/bake_export.py -- [--out web/assets/<etape>.glb] [--tex-scale 1.0]
 
 Ce qui est cuit, par objet : couleur (pass Diffuse/Color) et normal map tangente
 (fibres du papier en bump). Roughness constante par matière (sa variation est
@@ -19,7 +19,8 @@ import sys
 
 import bpy
 
-ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from popup_common import abspath, use_metal_gpu  # noqa: E402
 
 # Tout mesh rendu est cuit. Propriétés personnalisées lues sur l'objet (posées par
 # les scripts build_*) : bake_size (px), rough (roughness), role ("glow" = émissif).
@@ -31,14 +32,10 @@ DROP = ("Table", "Spine")
 def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default="web/assets/enqueter.glb")
+    p.add_argument("--out", help="défaut : web/assets/<nom du .blend>.glb")
     p.add_argument("--tex-scale", type=float, default=1.0)
     p.add_argument("--cache", default="build/bake", help="PNG cuits (ignoré par git) ; un sous-dossier par .blend")
     return p.parse_args(argv)
-
-
-def abspath(p):
-    return p if os.path.isabs(p) else os.path.join(ROOT, p)
 
 
 def select_only(ob):
@@ -84,15 +81,13 @@ def bake(ob, size, cache_dir):
     """Deux passes : couleur puis normal map. Les matières partagées entre objets
     voient leur nœud cible réaffecté avant chaque bake."""
     imgs = {}
-    for kind, btype, data in (("color", 'DIFFUSE', False), ("normal", 'NORMAL', True)):
+    for kind, data, opts in (("color", False, dict(type='DIFFUSE', pass_filter={'COLOR'})),
+                             ("normal", True, dict(type='NORMAL', normal_space='TANGENT'))):
         img = new_image(f"{ob.name}_{kind}", size, data)
         for slot in ob.material_slots:
             target_node(slot.material, img)
         select_only(ob)
-        if btype == 'DIFFUSE':
-            bpy.ops.object.bake(type='DIFFUSE', pass_filter={'COLOR'}, margin=6, use_clear=True)
-        else:
-            bpy.ops.object.bake(type='NORMAL', normal_space='TANGENT', margin=6, use_clear=True)
+        bpy.ops.object.bake(**opts, margin=6, use_clear=True)
         path = os.path.join(cache_dir, f"{ob.name}_{kind}.png")
         img.filepath_raw = path
         img.file_format = 'PNG'
@@ -131,22 +126,15 @@ def export_material(ob, imgs, rough, role):
 def main():
     args = parse_args()
     scene = bpy.context.scene
-    cache = os.path.join(abspath(args.cache), os.path.splitext(os.path.basename(bpy.data.filepath))[0])
+    step = os.path.splitext(os.path.basename(bpy.data.filepath))[0]
+    cache = os.path.join(abspath(args.cache), step)
     os.makedirs(cache, exist_ok=True)
 
     # Pose de référence (dépliée) pour appliquer les Boolean au bon endroit
     scene.frame_set(scene.frame_end)
 
     scene.render.engine = 'CYCLES'
-    try:
-        prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'METAL'
-        prefs.get_devices()
-        for d in prefs.devices:
-            d.use = d.type == 'METAL'
-        scene.cycles.device = 'GPU'
-    except Exception as e:
-        print("[warn] GPU:", e)
+    use_metal_gpu(scene)
     scene.cycles.samples = 16
     scene.cycles.use_denoising = False
     scene.render.bake.margin_type = 'EXTEND'
@@ -175,7 +163,7 @@ def main():
         imgs = bake(ob, sz, cache)
         export_material(ob, imgs, ob.get("rough", 0.9), ob.get("role"))
 
-    out = abspath(args.out)
+    out = abspath(args.out or f"web/assets/{step}.glb")
     os.makedirs(os.path.dirname(out), exist_ok=True)
     bpy.ops.export_scene.gltf(
         filepath=out,

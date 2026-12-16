@@ -38,18 +38,15 @@ DOOR_X0, DOOR_X1 = -0.008, 0.016
 DOOR_H = 0.034
 DOOR_OPEN = math.radians(-38.0)
 TAB_D = 0.0065         # profondeur des languettes de collage
+TALUS_Y = (-0.128, -0.175)
 
+# Cadrage, repris par la fin de la couverture (build_couverture.py)
+CAMERA = dict(location=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.070))
 
 
 def build_sky_cutter(seed):
     """Découpes de la page du fond : lune + étoiles (un seul objet coupant)."""
-    t2, d, n, _ = back_frame()
-    rot = Matrix((
-        (1.0, 0.0, 0.0),
-        (0.0, d.y, n.y),
-        (0.0, d.z, n.z),
-    )).to_4x4()
-    m_page = Matrix.Translation(t2) @ rot
+    m_page = page_matrix()
     bm = bmesh.new()
     rng = random.Random(seed)
     holes = [(0.050, 0.165, 0.019, 64)]         # lune (u, v, rayon, segments)
@@ -70,13 +67,7 @@ def build_sky_cutter(seed):
         mat = m_page @ Matrix.Translation((u, v, -0.01))
         bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=seg,
                               radius1=r, radius2=r, depth=0.06, matrix=mat)
-    me = bpy.data.meshes.new("SkyCutter")
-    bm.to_mesh(me)
-    bm.free()
-    ob = link(bpy.data.objects.new("SkyCutter", me))
-    ob.hide_render = True
-    ob.display_type = 'WIRE'
-    return ob, m_page, holes
+    return cutter_object("SkyCutter", bm), m_page
 
 
 def build_vellum_and_backlight(mats, m_page):
@@ -87,9 +78,7 @@ def build_vellum_and_backlight(mats, m_page):
         Vector((0.11, 0.225, -SHEET_T - 0.0002)), Vector((-0.11, 0.225, -SHEET_T - 0.0002)),
     ]], mats['vellum'], normal_hint=(0, 0, 1))
     v.matrix_world = m_page
-    v.name = "Vellum"
-    v["role"] = "glow"
-    v["bake_size"] = 512
+    tag(v, bake_size=512, role="glow")
 
     # Lumière froide derrière la page du fond (« la lune »)
     ld = bpy.data.lights.new("MoonBacklight", 'AREA')
@@ -98,7 +87,7 @@ def build_vellum_and_backlight(mats, m_page):
     ld.color = (0.62, 0.76, 1.0)
     ld.energy = 0.16
     lo = link(bpy.data.objects.new("MoonBacklight", ld))
-    t2, d, n, _ = back_frame()
+    n = back_frame()[2]
     lo.matrix_world = m_page @ Matrix.Translation((0.02, 0.165, -0.06))
     # la lampe éclaire le long de son -Z : vers la caméra (+n)
     lo.rotation_euler = (-n).to_track_quat('Z', 'Y').to_euler()
@@ -193,9 +182,7 @@ def build_building(mats):
     lo.location = ((DOOR_X0 + DOOR_X1) / 2 + 0.006, (YF + YB) / 2 + 0.006, 0.026)
 
     # Cible de mise au point : la fente de la porte
-    foc = link(bpy.data.objects.new("FocusDoor", None))
-    foc.location = (DOOR_X0 + 0.004, YF - 0.006, DOOR_H * 0.5)
-    return foc
+    return group("FocusDoor", location=(DOOR_X0 + 0.004, YF - 0.006, DOOR_H * 0.5))
 
 
 
@@ -205,90 +192,22 @@ def build_building(mats):
 # Image 1 = livre presque fermé, FRAME_END = pose du rendu de référence.
 
 
-def animate(scene, back_parts, back_extra):
-    _, _, _, center = back_frame()
+def animate(back_parts, back_extra):
     O = bpy.data.objects
-    # Page du fond : charnière au centre de la pliure, 85° → 0 (ouverte à 100°)
-    back = pivot("BackPagePivot", (0, center.y, center.z),
-                 back_parts + back_extra + [O["SkyCutter"]])
-    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+    # Page du fond : charnière au centre de la pliure (ouverte à 100°)
+    back_page(back_parts + back_extra + [O["SkyCutter"]])
 
     # Bâtiment : se relève autour du pied de façade, profondeur qui se déplie
     bld = pivot("BuildingPivot", (0, YF, 0),
                 [O[n] for n in ("FrontWall", "BackWall", "SideL", "SideR", "Roof", "Door",
                                 "InteriorWarm")])
-    key(bld, 'rotation_euler', [(1, math.radians(-89)), (18, math.radians(-89)), (72, 0.0)], 0)
-    key(bld, 'scale', [(1, 0.06), (18, 0.06), (72, 1.0)], 1)
-
-    for name, y, f0, f1 in (("TalusBack", -0.128, 30, 80), ("TalusFront", -0.175, 40, 88)):
-        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
-        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
+    pop_up(bld, 18, 72, depth_axis=1)
 
     # La porte s'entrouvre en dernier, la lumière s'allume avec elle
     key(O["Door"], 'rotation_euler', [(1, 0.0), (88, 0.0), (108, DOOR_OPEN)], 2)
-    key(O["InteriorWarm"], 'energy', [(1, 0.0), (86, 0.0), (104, O["InteriorWarm"].data.energy)])
-    key(O["MoonBacklight"], 'energy', [(1, 0.0), (60, O["MoonBacklight"].data.energy)])
-
-    scene.render.fps = FPS
-    scene.frame_start = 1
-    scene.frame_end = FRAME_END
-
-
-# --------------------------------------------------------------------- light, camera
-
-def build_lights_world(scene):
-    # Lune : soleil froid haut derrière, à droite (côté de la lune découpée). Assez haut
-    # pour passer au-dessus de la page du fond : contre-jour sur toits, arêtes et talus.
-    sd = bpy.data.lights.new("MoonRim", 'SUN')
-    sd.color = (0.60, 0.74, 1.0)
-    sd.energy = 5.0
-    sd.angle = math.radians(1.5)
-    so = link(bpy.data.objects.new("MoonRim", sd))
-    # direction de la lumière (vers où elle va) : vers -x, vers la caméra (-y), vers le bas
-    light_dir = Vector((-0.30, -0.33, -0.89)).normalized()
-    so.rotation_euler = (light_dir).to_track_quat('-Z', 'Y').to_euler()
-
-    # Ciel de nuit : ambiance bleue très faible
-    world = bpy.data.worlds.new("Night")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
-    bg.inputs['Color'].default_value = (0.006, 0.010, 0.032, 1)
-    bg.inputs['Strength'].default_value = 1.0
-    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
-
-    # Ciel nocturne : grande source froide et douce au-dessus, côté caméra
-    fd = bpy.data.lights.new("SkyFill", 'AREA')
-    fd.shape = 'DISK'
-    fd.size = 0.5
-    fd.color = (0.36, 0.50, 0.95)
-    fd.energy = 0.55
-    fo = link(bpy.data.objects.new("SkyFill", fd))
-    fo.location = (-0.30, -0.22, 0.30)
-    look_at(fo, (0.0, -0.05, 0.05))
-
-
-def build_camera(scene, focus):
-    cd = bpy.data.cameras.new("Macro")
-    cd.lens = 52
-    cd.sensor_fit = 'VERTICAL'
-    cd.sensor_height = 36
-    cd.clip_start = 0.005
-    cd.dof.use_dof = True
-    cd.dof.focus_object = focus
-    cd.dof.aperture_fstop = 4.0
-    cd.dof.aperture_blades = 7
-    cd.dof.aperture_ratio = 1.0
-    co = link(bpy.data.objects.new("Macro", cd))
-    co.location = (0.016, -0.40, 0.115)
-    look_at(co, (0.004, -0.02, 0.070))
-    scene.camera = co
-    return co
-
-
+    warm, backlight = O["InteriorWarm"].data, O["MoonBacklight"].data
+    key(warm, 'energy', [(1, 0.0), (86, 0.0), (104, warm.energy)])
+    key(backlight, 'energy', [(1, 0.0), (60, backlight.energy)])
 
 
 def main():
@@ -316,17 +235,17 @@ def main():
         'vellum': vellum_material(),
     })
 
-    cutter, m_page, holes = build_sky_cutter(args.seed)
+    cutter, m_page = build_sky_cutter(args.seed)
     back_parts = build_book(mats, cutter)
     back_extra = build_vellum_and_backlight(mats, m_page)
     focus = build_building(mats)
-    build_talus(mats, rng, y=-0.128, base_h=0.016, amp=0.006, mat=mats['black2'], name="TalusBack",
-                bow=0.003, blades=0.0, valley=0.6)
-    build_talus(mats, rng, y=-0.175, base_h=0.026, amp=0.010, mat=mats['black'], name="TalusFront",
-                bow=0.005, blades=0.0, valley=0.55)
-    build_lights_world(scene)
-    build_camera(scene, focus)
-    animate(scene, back_parts, back_extra)
+    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.016, amp=0.006, mat=mats['black2'],
+                rise=(30, 80), bow=0.003, valley=0.6)
+    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.026, amp=0.010, mat=mats['black'],
+                rise=(40, 88), bow=0.005, valley=0.55)
+    night_sky(scene)
+    macro_camera(scene, focus, 52, 4.0, **CAMERA)
+    animate(back_parts, back_extra)
     finish(scene, args)
 
 

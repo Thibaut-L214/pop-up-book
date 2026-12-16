@@ -135,7 +135,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 .step h2, .step p, .step .kicker {
   max-width: 32rem;
 }
-.step > :first-child { margin-top: 0; }
 .step p:not(.kicker) {
   margin: 0;
   padding: 1rem 1.1rem;
@@ -152,16 +151,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 .step .kicker { margin: 0; padding-bottom: 0.1rem; border-radius: 4px 4px 0 0; }
 .step .kicker + h2 { border-top-left-radius: 0; }
 
-/* Étapes sans scène 3D pour l'instant, et page don */
-.chapter {
-  min-height: 90svh;
-  display: flex; flex-direction: column; justify-content: center; gap: 1rem;
-  padding: 4rem 1.25rem;
-  max-width: 36rem;
-}
-.chapter h2, .chapter p { margin: 0; }
-@media (min-width: 900px) { .chapter { padding: 6rem 4vw; } }
-
 /* Encadré « Exemple » sourcé */
 .example {
   max-width: 32rem;
@@ -171,7 +160,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   border-radius: 4px;
 }
 .step .example p { padding: 0; background: none; }
-.example p { margin: 0 0 0.5rem; }
 .example .example-label {
   font-size: 0.875rem; font-weight: 700;
   letter-spacing: 0.08em; text-transform: uppercase;
@@ -189,7 +177,7 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 
 /* Page don : seul endroit où l'orange #ff6028 est employé (texte #201f22 : 5,4:1) */
 .scrolly-don { border-bottom: 12px solid var(--don); }
-/* Dernière carte : la scène reste derrière jusqu'au bout (fadeOut: false dans steps.js) */
+/* Dernière carte : la scène reste derrière jusqu'au bout (main.js n'efface pas la dernière section) */
 .step-don { min-height: 100svh; }
 .don-card {
   max-width: 32rem;

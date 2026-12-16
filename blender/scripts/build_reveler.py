@@ -17,7 +17,6 @@ import os
 import random
 import sys
 
-import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -47,12 +46,6 @@ def add_glow(mat, color, strength=0.0):
     bsdf.inputs['Emission Color'].default_value = (*color, 1.0)
     bsdf.inputs['Emission Strength'].default_value = strength
     return bsdf.inputs['Emission Strength']
-
-
-def key_socket(sock, frames_values):
-    for f, v in frames_values:
-        sock.default_value = v
-        sock.keyframe_insert('default_value', frame=f)
 
 
 # ----------------------------------------------------------------------- materials
@@ -111,16 +104,14 @@ def build_sun(mats):
     bevel(disc, 0.0002)
     child(disc, sun, rough=0.88)
     # cale cylindrique sombre derrière le disque (visible seulement par la tranche)
-    spacer = mesh_from_polys("SunSpacer", [[Vector((0.012 * math.cos(math.tau * i / 24),
-                                                    0.012 * math.sin(math.tau * i / 24), SUN_W - 0.0012))
-                                            for i in range(24)]], mats['dark'], normal_hint=(0, 0, 1))
+    spacer = mesh_from_polys("SunSpacer", [circle(0.012, 24, z=SUN_W - 0.0012)], mats['dark'],
+                             normal_hint=(0, 0, 1))
     solidify(spacer, SUN_W - 0.0015, -1)
     child(spacer, sun, bake_size=256)
 
     rays = []
     for i, ang in enumerate(RAY_ANGLES):
-        rp = group(f"RayPivot{i}", parent=sun)
-        rp.rotation_euler.z = math.radians(ang)
+        rp = group(f"RayPivot{i}", parent=sun, rotation=(0.0, 0.0, math.radians(ang)))
         r0, r1 = SUN_R * 0.55, SUN_R + (0.042 if ang == 0 else 0.034)
         w0, w1 = 0.011, 0.007
         ray = mesh_from_polys(f"Ray{i}", [[Vector((-w0 / 2, r0, 0.009)), Vector((w0 / 2, r0, 0.009)),
@@ -134,9 +125,8 @@ def build_sun(mats):
 
 def build_newspaper(mats):
     """La une : feuille cintrée, titre noir, sous-titre, bloc photo gris, deux colonnes."""
-    g = group("NewsPivot")
-    g.location = NEWS['loc']
-    g.rotation_euler = (math.radians(NEWS['tilt']), 0.0, math.radians(NEWS['rot_z']))
+    g = group("NewsPivot", location=NEWS['loc'],
+              rotation=(math.radians(NEWS['tilt']), 0.0, math.radians(NEWS['rot_z'])))
     W, H = NEWS['w'], NEWS['h']
     bow = lambda x: 0.0016 * (1 - (2 * x / W) ** 2)          # noqa: E731  creux du papier
     front = lambda dy: (lambda x: bow(x) - dy)              # noqa: E731
@@ -178,17 +168,15 @@ def build_newspaper(mats):
     foot = mesh_from_polys("NewsFoot", [foot_poly], mats['news'], normal_hint=(0, 0, 1))
     solidify(foot, PAPER_T, +1)
     foot.matrix_world = Matrix.Translation(NEWS['loc']) @ Matrix.Rotation(math.radians(NEWS['rot_z']), 4, 'Z')
-    foot["bake_size"] = 256
+    tag(foot, bake_size=256)
 
-    focus = link(bpy.data.objects.new("FocusNews", None))
-    focus.location = (NEWS['loc'][0], NEWS['loc'][1] - 0.002, 0.05)
+    focus = group("FocusNews", location=(NEWS['loc'][0], NEWS['loc'][1] - 0.002, 0.05))
     return g, focus
 
 
 def build_tv(mats):
-    g = group("TvPivot")
-    g.location = TV['loc']
-    g.rotation_euler = (0.0, math.radians(TV['roll']), math.radians(TV['rot_z']))
+    g = group("TvPivot", location=TV['loc'],
+              rotation=(0.0, math.radians(TV['roll']), math.radians(TV['rot_z'])))
     z0, z1, w = 0.022, 0.056, 0.046
     cab = mesh_from_polys("TvCabinet", [rrect(-w / 2, w / 2, z0, z1, 0.003)], mats['dark'],
                           normal_hint=(0, -1, 0))
@@ -219,14 +207,10 @@ def build_tv(mats):
 
 
 def build_phones(mats):
-    g = group("PhonesPivot")
-    g.location = PHONES['loc']
-    g.rotation_euler.z = math.radians(PHONES['rot_z'])
+    g = group("PhonesPivot", location=PHONES['loc'], rotation=(0.0, 0.0, math.radians(PHONES['rot_z'])))
     fans = []
     for i, (dx, dy, ang) in enumerate(PHONES['fan']):
-        fp = group(f"PhoneFan{i}", parent=g)
-        fp.location = (dx, dy, 0.0)
-        fp.rotation_euler.y = math.radians(ang)
+        fp = group(f"PhoneFan{i}", parent=g, location=(dx, dy, 0.0), rotation=(0.0, math.radians(ang), 0.0))
         w, h, z0 = 0.019, 0.036, 0.002
         body = mesh_from_polys(f"Phone{i}", [rrect(-w / 2, w / 2, z0, z0 + h, 0.0032)], mats['dark'],
                                normal_hint=(0, -1, 0))
@@ -257,72 +241,23 @@ def build_lights_world(scene):
     # Soleil levant : rasant, depuis la gauche et un peu de l'avant, pour que la page du fond
     # reçoive la lumière de face (ombre portée du disque sur sa cale, relief du kraft)
     # Spot plutôt que Sun : la lumière tombe sur les bords de la page (aube, pas plein jour)
-    sd = bpy.data.lights.new("DawnKey", 'SPOT')
-    sd.color = (1.0, 0.68, 0.42)
-    sd.energy = 18.0
-    sd.spot_size = math.radians(36)
-    sd.spot_blend = 0.9
-    sd.shadow_soft_size = 0.008
-    so = link(bpy.data.objects.new("DawnKey", sd))
     target = Vector((0.0, -0.05, 0.07))
-    so.location = target - Vector((0.86, 0.26, -0.44)).normalized() * 0.6
-    look_at(so, target)
-
+    key_light = spot_light("DawnKey", (1.0, 0.68, 0.42), 18.0, 36, 0.9, 0.008,
+                           target - Vector((0.86, 0.26, -0.44)).normalized() * 0.6, target)
     # Ciel d'aube : grande source froide et douce côté caméra
-    fd = bpy.data.lights.new("SkyFill", 'AREA')
-    fd.shape = 'DISK'
-    fd.size = 0.5
-    fd.color = (0.50, 0.62, 1.0)
-    fd.energy = 0.45
-    fo = link(bpy.data.objects.new("SkyFill", fd))
-    fo.location = (0.10, -0.30, 0.35)
-    look_at(fo, (0.0, -0.05, 0.05))
-
+    area_light("SkyFill", (0.50, 0.62, 1.0), 0.45, 0.5, (0.10, -0.30, 0.35), (0.0, -0.05, 0.05))
     # Rebond chaud de la page éclairée, à droite
-    bd = bpy.data.lights.new("WarmBounce", 'AREA')
-    bd.size = 0.25
-    bd.color = (1.0, 0.75, 0.55)
-    bd.energy = 0.35
-    bo = link(bpy.data.objects.new("WarmBounce", bd))
-    bo.location = (0.30, -0.10, 0.06)
-    look_at(bo, (0.0, -0.06, 0.05))
-
-    world = bpy.data.worlds.new("Dawn")
-    scene.world = world
-    if world.node_tree is None:
-        world.use_nodes = True
-    nt = world.node_tree
-    bg = nt.nodes.get('Background') or nt.nodes.new('ShaderNodeBackground')
-    bg.inputs['Color'].default_value = (0.016, 0.020, 0.045, 1)
-    bg.inputs['Strength'].default_value = 1.0
-    out = nt.nodes.get('World Output') or nt.nodes.new('ShaderNodeOutputWorld')
-    nt.links.new(bg.outputs['Background'], out.inputs['Surface'])
-    return so
-
-
-def build_camera(scene, focus):
-    cd = bpy.data.cameras.new("Macro")
-    cd.lens = 42
-    cd.sensor_fit = 'VERTICAL'
-    cd.sensor_height = 36
-    cd.clip_start = 0.005
-    cd.dof.use_dof = True
-    cd.dof.focus_object = focus
-    cd.dof.aperture_fstop = 4.5
-    cd.dof.aperture_blades = 7
-    co = link(bpy.data.objects.new("Macro", cd))
-    co.location = (0.0, -0.36, 0.12)
-    look_at(co, (0.0, -0.03, 0.070))
-    scene.camera = co
+    area_light("WarmBounce", (1.0, 0.75, 0.55), 0.35, 0.25, (0.30, -0.10, 0.06), (0.0, -0.06, 0.05),
+               shape='SQUARE')
+    world(scene, "Dawn", (0.016, 0.020, 0.045))
+    return key_light
 
 
 # ----------------------------------------------------------------------- animation
 
-def animate(scene, back_parts, sun, rays, news, tv, phones, fans, key_light, glows):
-    _, d, _, center = back_frame()
-    O = bpy.data.objects
-    back = pivot("BackPagePivot", (0, center.y, center.z), back_parts + [sun])
-    key(back, 'rotation_euler', [(1, math.radians(85)), (60, 0.0)], 0)
+def animate(back_parts, sun, rays, news, tv, phones, fans, key_light, glows):
+    d = back_frame()[1]
+    back_page(back_parts + [sun])
 
     # Le soleil monte par la fente de la pliure (tirette), puis les rayons s'ouvrent
     end = sun.location.copy()
@@ -332,27 +267,18 @@ def animate(scene, back_parts, sun, rays, news, tv, phones, fans, key_light, glo
     for rp, ang in zip(rays, RAY_ANGLES):
         key(rp, 'rotation_euler', [(1, 0.0), (70, 0.0), (105, math.radians(ang))], 2)
 
-    tilt = math.radians(NEWS['tilt'])
-    key(news, 'rotation_euler', [(1, math.radians(-89)), (15, math.radians(-89)), (65, tilt)], 0)
-    key(tv, 'rotation_euler', [(1, math.radians(-89)), (30, math.radians(-89)), (75, 0.0)], 0)
-    key(phones, 'rotation_euler', [(1, math.radians(-89)), (38, math.radians(-89)), (82, 0.0)], 0)
+    pop_up(news, 15, 65, end=math.radians(NEWS['tilt']))
+    pop_up(tv, 30, 75)
+    pop_up(phones, 38, 82)
     for fp, ang in fans:
         key(fp, 'rotation_euler', [(1, math.radians(4)), (82, math.radians(4)), (104, math.radians(ang))], 1)
 
-    for name, y, f0, f1 in (("TalusBack", TALUS_Y[0], 30, 80), ("TalusFront", TALUS_Y[1], 40, 88)):
-        tp = pivot(name + "Pivot", (0, y, 0), [O[name]])
-        key(tp, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, 0.0)], 0)
-
     # L'aube monte avec le soleil ; les écrans s'allument quand ils sont debout
     e = key_light.data.energy
-    key(key_light, 'energy', [(1, e * 0.25), (55, e * 0.35), (100, e)])
+    key(key_light.data, 'energy', [(1, e * 0.25), (55, e * 0.35), (100, e)])
     (tv_glow, tv_max), (ph_glow, ph_max) = glows
-    key_socket(tv_glow, [(1, 0.0), (75, 0.0), (95, tv_max)])
-    key_socket(ph_glow, [(1, 0.0), (90, 0.0), (105, ph_max)])
-
-    scene.render.fps = FPS
-    scene.frame_start = 1
-    scene.frame_end = FRAME_END
+    key(tv_glow, 'default_value', [(1, 0.0), (75, 0.0), (95, tv_max)])
+    key(ph_glow, 'default_value', [(1, 0.0), (90, 0.0), (105, ph_max)])
 
 
 # --------------------------------------------------------------------------- main
@@ -372,13 +298,13 @@ def main():
     news, focus = build_newspaper(mats)
     tv = build_tv(mats)
     phones, fans = build_phones(mats)
-    build_talus(mats, rng, y=TALUS_Y[0], base_h=0.014, amp=0.006, mat=mats['talus2'], name="TalusBack",
-                bow=0.003, valley=0.7, valley_x=0.0, valley_w=0.07)
-    build_talus(mats, rng, y=TALUS_Y[1], base_h=0.024, amp=0.010, mat=mats['talus'], name="TalusFront",
-                bow=0.005, valley=0.65, valley_x=0.0, valley_w=0.07)
+    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.014, amp=0.006, mat=mats['talus2'],
+                rise=(30, 80), bow=0.003, valley=0.7, valley_x=0.0, valley_w=0.07)
+    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.024, amp=0.010, mat=mats['talus'],
+                rise=(40, 88), bow=0.005, valley=0.65, valley_x=0.0, valley_w=0.07)
     key_light = build_lights_world(scene)
-    build_camera(scene, focus)
-    animate(scene, back_parts, sun, rays, news, tv, phones, fans, key_light,
+    macro_camera(scene, focus, 42, 4.5, (0.0, -0.36, 0.12), (0.0, -0.03, 0.070))
+    animate(back_parts, sun, rays, news, tv, phones, fans, key_light,
             ((tv_glow, 0.12), (ph_glow, 0.25)))
     finish(scene, args)
 

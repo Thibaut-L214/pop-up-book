@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { makePost } from './post.js';
-import { STEPS, T_END, smoothstep } from './steps.js';
+import { STEPS, T_END, smoothstep, num } from './steps.js';
 
 const params = new URLSearchParams(location.search);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -13,18 +13,25 @@ const small = Math.min(innerWidth, innerHeight) < 700;
 const lowPower = small || (navigator.hardwareConcurrency || 4) <= 4;
 const forced = params.has('t') ? Number(params.get('t')) : null;   // ?t=0..1 pour les captures
 
+// Réglages d'une étape absents de steps.js : pose sans animation (still), part de la
+// section où l'animation finit (endAt), force du halo (bloom)
+const DEFAULTS = { still: 1, endAt: 0.75, bloom: 0.25 };
+
 const stage = document.querySelector('.stage');
 const canvas = stage.querySelector('canvas.gl');
 const poster = stage.querySelector('.poster');
 
-const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) => ({
-  el,
-  name: el.dataset.step,
-  step: STEPS[el.dataset.step],
-  view: null,          // scène chargée
-  loading: null,
-  current: reducedMotion ? (STEPS[el.dataset.step].still ?? 1) : 0,
-}));
+const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) => {
+  const name = el.dataset.step;
+  const step = { ...DEFAULTS, ...STEPS[name] };
+  return {
+    el, name, step,
+    view: null,          // scène chargée
+    loading: null,
+    current: reducedMotion ? step.still : 0,
+  };
+});
+const lastSection = sections.at(-1);   // la dernière ne s'efface pas : la scène reste sous le bouton de don
 
 let renderer = null;
 try {
@@ -37,12 +44,14 @@ else document.documentElement.classList.add('no-gl');
 
 function start() {
   const pixelRatio = () => Math.min(devicePixelRatio, lowPower ? 1.5 : 2);
-  renderer.setPixelRatio(pixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = Number(params.get('exposure') ?? 1.0);
+  renderer.toneMappingExposure = num(params, 'exposure', 1.0);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  // Ombres recalculées seulement quand l'image change (voir frame) : sinon GTAO, qui
+  // redessine la scène, les recalculait une seconde fois à chaque image
+  renderer.shadowMap.autoUpdate = false;
   document.documentElement.classList.add('has-gl');
 
   const loader = new GLTFLoader();
@@ -57,7 +66,7 @@ function start() {
 
   function load(sec) {
     sec.loading ??= (async () => {
-      const gltf = await loader.loadAsync(sec.step.glb);
+      const gltf = await loader.loadAsync(`assets/${sec.name}.glb`);
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(sec.step.background);
       scene.add(gltf.scene);
@@ -89,10 +98,14 @@ function start() {
       const actions = gltf.animations.map((clip) => { const a = mixer.clipAction(clip); a.play(); return a; });
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
-      const update = sec.step.setup({ scene, root: gltf.scene, params, camera, stage });
+      const update = sec.step.setup({ scene, root: gltf.scene, params, camera }) ?? (() => {});
+      // Shaders compilés hors de l'image (l'image de repli reste affichée) : sinon la
+      // première image de l'étape gèle le défilement
+      await renderer.compileAsync(scene, camera);
       sec.view = {
         scene, camera, seek, update,
-        look: { scene, camera, tilt: Number(params.get('tilt') ?? sec.step.tilt), bloom: sec.step.bloom },
+        tilt: num(params, 'tilt', sec.step.tilt),
+        bloom: sec.step.bloom,
         baseFov: camera.fov,
         focus: gltf.scene.getObjectByName(sec.step.focus),
       };
@@ -102,81 +115,93 @@ function start() {
   }
 
   // ---------------------------------------------------------------- taille
+  // Lue une fois par image (frame) ; renderer et post ne sont redimensionnés que si elle change.
+  // Hauteur d'écran : celle de la scène fixe (inset: 0). innerHeight varie avec la barre
+  // d'adresse mobile et ne correspond pas toujours aux unités svh de la mise en page.
+  let W = 1, H = 1, sizeKey = '';
   const baseAspect = 9 / 16;
   function resizeView(v) {
-    const w = stage.clientWidth;
-    const h = stage.clientHeight;
-    v.camera.aspect = w / h;
+    v.camera.aspect = W / H;
     // Écran plus étroit que 9:16 : on garde le cadrage horizontal du rendu de référence
     v.camera.fov = v.camera.aspect < baseAspect
       ? THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(THREE.MathUtils.degToRad(v.baseFov) / 2) * baseAspect / v.camera.aspect))
       : v.baseFov;
     v.camera.updateProjectionMatrix();
   }
-  function resize() {
+  function readSize() {
+    W = stage.clientWidth;
+    H = stage.clientHeight;
     // devicePixelRatio change quand la fenêtre passe d'un écran à l'autre
+    const key = `${W}x${H}@${devicePixelRatio}`;
+    if (key === sizeKey) return;
+    sizeKey = key;
     renderer.setPixelRatio(pixelRatio());
-    renderer.setSize(stage.clientWidth, stage.clientHeight, false);
-    post.setSize(stage.clientWidth, stage.clientHeight, renderer.getPixelRatio());
+    renderer.setSize(W, H, false);
+    post.setSize(W, H, renderer.getPixelRatio());
     sections.forEach((s) => s.view && resizeView(s.view));
   }
-  addEventListener('resize', resize);
-  resize();
 
   // ---------------------------------------------------------------- scroll
-  // Hauteur d'écran : celle de la scène fixe (inset: 0). innerHeight varie avec la barre
-  // d'adresse mobile et ne correspond pas toujours aux unités svh de la mise en page.
-  const vh = () => stage.clientHeight;
-  // progress : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
-  function progress(r) {
-    return Math.min(1, Math.max(0, -r.top / (r.height - vh())));
-  }
-  function activeSection() {
-    const mid = vh() / 2;
-    return sections.find((s) => { const r = s.el.getBoundingClientRect(); return r.top <= mid && r.bottom > mid; });
-  }
-
   const focusPos = new THREE.Vector3();
   const clock = new THREE.Clock();
   let shown = null;
+  let posed = '';        // étape, temps et taille de la pose courante
+  let drawn = false;     // pose courante déjà dessinée
 
   function frame() {
     requestAnimationFrame(frame);
     const dt = Math.min(clock.getDelta(), 0.1);
-    const sec = activeSection();
+    readSize();
+
+    // étape active : la section qui couvre le milieu de l'écran
+    let sec = null, r = null;
+    for (const s of sections) {
+      const b = s.el.getBoundingClientRect();
+      if (b.top <= H / 2 && b.bottom > H / 2) { sec = s; r = b; break; }
+    }
 
     // scène affichée ; image de repli tant que le GLB charge
     if (sec !== shown) {
       shown = sec;
-      if (sec) poster.src = sec.step.poster;
+      if (sec) poster.src = `assets/${sec.name}_poster.webp`;
     }
     if (!sec) { stage.style.opacity = 0; return; }
 
-    const r = sec.el.getBoundingClientRect();
-    const p = progress(r);
+    // p : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
+    const p = Math.min(1, Math.max(0, -r.top / (r.height - H)));
     // fondu d'entrée (le haut de la section monte du milieu de l'écran jusqu'en haut ;
     // la couverture, déjà en haut au chargement, est pleine) et fondu de sortie
-    const fadeIn = smoothstep(vh() / 2, 0, r.top);
-    const fadeOut = sec.step.fadeOut === false ? 0 : smoothstep(0.93, 1, p);   // la page don reste
-    stage.style.opacity = Math.min(fadeIn, 1 - fadeOut);
+    const fadeIn = smoothstep(H / 2, 0, r.top);
+    const fadeOut = sec === lastSection ? 0 : smoothstep(0.93, 1, p);
+    const opacity = Math.min(fadeIn, 1 - fadeOut);
+    stage.style.opacity = opacity;
 
     const v = sec.view;
     stage.classList.toggle('is-ready', !!v);
     if (!v) { load(sec); return; }
 
-    const still = sec.step.still ?? 1;                                       // pose sans animation
-    const endAt = sec.step.endAt ?? 0.75;                                    // fin de l'animation
-    const target01 = forced ?? (reducedMotion ? still : Math.min(1, p / endAt));
+    const target01 = forced ?? (reducedMotion ? sec.step.still : Math.min(1, p / sec.step.endAt));
     const k = forced !== null || reducedMotion ? 1 : Math.min(1, dt * 6);
     sec.current += (target01 - sec.current) * k;
+    if (Math.abs(target01 - sec.current) < 1e-4) sec.current = target01;   // arrivée : la pose ne bouge plus
     const t = sec.current * T_END;
-    v.seek(t);
-    // caméra animée : matrices à jour avant les projections (sujet, titre HTML)
-    v.scene.updateMatrixWorld();
-    v.update(t);
 
+    // Nouvelle pose : animation, matrices (caméra animée), effets et titre HTML
+    const pose = `${sec.name}|${t}|${sizeKey}`;
+    if (pose !== posed) {
+      posed = pose;
+      drawn = false;
+      v.seek(t);
+      v.scene.updateMatrixWorld();
+      v.update(t, W, H);
+    }
+
+    if (opacity === 0) return;                  // scène invisible : rien à dessiner
+    if (drawn) { post.grain(dt); return; }      // image fixe : seul le grain bouge
+    drawn = true;
     v.focus.getWorldPosition(focusPos).project(v.camera);
-    post.render(dt, (focusPos.y + 1) / 2, v.look);
+    renderer.shadowMap.needsUpdate = true;
+    post.render(dt, (focusPos.y + 1) / 2, v);
   }
   frame();
   window.__popup = { renderer, sections, post };

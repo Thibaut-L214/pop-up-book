@@ -14,21 +14,20 @@ import { VerticalTiltShiftShader } from 'three/addons/shaders/VerticalTiltShiftS
 const FinishShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uRes: { value: new THREE.Vector2(1, 1) },
-    uContrast: { value: 1.12 }, uSaturation: { value: 1.18 },
   },
   vertexShader: /* glsl */`
     varying vec2 vUv;
     void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */`
     uniform sampler2D tDiffuse; uniform float uTime; uniform vec2 uRes; varying vec2 vUv;
-    uniform float uContrast; uniform float uSaturation;
+    const float CONTRAST = 1.12; const float SATURATION = 1.18;
     float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
     void main() {
       vec4 c = texture2D(tDiffuse, vUv);
       // équivalent du look AgX « Medium High Contrast » de Blender (absent de three.js)
-      c.rgb = clamp((c.rgb - 0.5) * uContrast + 0.5, 0.0, 1.0);
+      c.rgb = clamp((c.rgb - 0.5) * CONTRAST + 0.5, 0.0, 1.0);
       float l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
-      c.rgb = clamp(mix(vec3(l), c.rgb, uSaturation), 0.0, 1.0);
+      c.rgb = clamp(mix(vec3(l), c.rgb, SATURATION), 0.0, 1.0);
       l = dot(c.rgb, vec3(0.2126, 0.7152, 0.0722));
       c.rgb += (1.0 - l) * (1.0 - l) * vec3(-0.006, 0.002, 0.026) + l * l * vec3(0.02, 0.006, -0.018);
       float r = length((vUv - 0.5) * 2.0) / 1.41421;
@@ -42,8 +41,11 @@ const FinishShader = {
 // Une seule chaîne partagée par toutes les étapes : chaque étape y branche sa scène et sa
 // caméra (RenderPass et GTAOPass les relisent à chaque rendu). Une chaîne par étape gardait
 // en mémoire GPU sept jeux de cibles plein écran.
+// La finition (grain) est dessinée à part, depuis la sortie de la chaîne : quand l'image ne
+// change pas, elle seule est redessinée.
 export function makePost(renderer, { lowPower, frozenGrain = false }) {
   const composer = new EffectComposer(renderer);
+  composer.renderToScreen = false;      // sortie dans composer.readBuffer
   const renderPass = new RenderPass(null, null);
   composer.addPass(renderPass);
 
@@ -66,15 +68,13 @@ export function makePost(renderer, { lowPower, frozenGrain = false }) {
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
   const finish = new ShaderPass(FinishShader);
-  composer.addPass(finish);
-
-  let tilt = 4;
-  let w = 1, h = 1, pr = 1;
-  const applyTilt = () => {
-    hTilt.uniforms.h.value = tilt / (w * pr);
-    vTilt.uniforms.v.value = tilt / (h * pr);
+  finish.renderToScreen = true;
+  const drawFinish = (dt) => {
+    if (!frozenGrain) finish.uniforms.uTime.value += dt;   // grain figé si mouvement réduit
+    finish.render(renderer, null, composer.readBuffer);
   };
 
+  let w = 1, h = 1, pr = 1;
   return {
     composer, gtao, bloom,
     setSize(width, height, pixelRatio) {
@@ -82,19 +82,23 @@ export function makePost(renderer, { lowPower, frozenGrain = false }) {
       composer.setPixelRatio(pr);
       composer.setSize(w, h);
       finish.uniforms.uRes.value.set(w * pr, h * pr);
-      applyTilt();
     },
     // scène et réglages de l'étape à dessiner
-    render(dt, focusY01, { scene, camera, tilt: stepTilt = 4, bloom: bloomStrength = 0.25 }) {
+    render(dt, focusY01, { scene, camera, tilt, bloom: strength }) {
       renderPass.scene = scene;
       renderPass.camera = camera;
       if (gtao) { gtao.scene = scene; gtao.camera = camera; }
-      bloom.strength = bloomStrength;
-      if (stepTilt !== tilt) { tilt = stepTilt; applyTilt(); }
+      bloom.strength = strength;
+      hTilt.uniforms.h.value = tilt / (w * pr);
+      vTilt.uniforms.v.value = tilt / (h * pr);
       hTilt.uniforms.r.value = focusY01;
       vTilt.uniforms.r.value = focusY01;
-      if (!frozenGrain) finish.uniforms.uTime.value += dt;   // grain figé si mouvement réduit
       composer.render(dt);
+      drawFinish(dt);
+    },
+    // image inchangée : seul le grain est redessiné (rien s'il est figé)
+    grain(dt) {
+      if (!frozenGrain) drawFinish(dt);
     },
   };
 }
