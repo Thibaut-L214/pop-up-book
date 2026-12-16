@@ -24,7 +24,6 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
 
-PAPER_T = 0.0003
 TALUS_Y = (-0.128, -0.172)
 
 # Sièges : nom, x0, x1, y avant, profondeur, hauteur, matière, décor, images du dépliage
@@ -56,7 +55,7 @@ def step_materials():
         'white': P("TowerWhite", (0.85, 0.85, 0.84), **card),
         'window': P("WindowGrey", (0.34, 0.34, 0.34), **card),        # #9e9e9d
         'band': P("GlassBand", (0.74, 0.75, 0.96), **card),           # #dfe0fa
-        'blue': P("PersonBlue", (0.115, 0.138, 0.693), **card),       # #5f68d9
+        'blue': P("PersonBlue", BLUE, **card),
         'darkgrey': P("PersonGrey", (0.059, 0.058, 0.064), **card),   # #454447
         'table': P("TableDark", (0.014, 0.013, 0.016), rough=0.78, tone_var=0.15, bump=0.5,
                    translucency=0.0, sss=0.0, sheen=0.3),             # #201f22
@@ -64,9 +63,8 @@ def step_materials():
                    translucency=0.08, sss=0.0),
         'line': P("LineGrey", (0.55, 0.55, 0.57), rough=0.8, tone_var=0.04, bump=0.2,
                   translucency=0.0, sss=0.0),
-        'seal': P("SealRed", (0.58, 0.058, 0.008), rough=0.45, tone_var=0.12, bump=0.6,
-                  translucency=0.0, sss=0.0),                         # #c94417, cire
-        'pen': P("PenBlue", (0.115, 0.138, 0.693), rough=0.35, tone_var=0.04, bump=0.1,
+        'seal': wax_material(),
+        'pen': P("PenBlue", BLUE, rough=0.35, tone_var=0.04, bump=0.1,
                  translucency=0.0, sss=0.0),
         'talus': P("GreyTalus", (0.61, 0.61, 0.62), rough=0.86, tone_var=0.08, bump=0.5,
                    translucency=0.04, sss=0.0),
@@ -77,19 +75,14 @@ def step_materials():
 
 # ------------------------------------------------------------------------ geometry
 
-def quad(p0, p1, p2, t):
-    return ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
-            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
-
-
 def profile_outline(h, mirror=False):
     """Silhouette de trois quarts d'après la maquette (tête r=13 en (84, 222), buste
     asymétrique tourné vers la droite), une seule découpe avec un cou. Points (x, z)."""
     s = h / 91.0
     hx, hy, r, n0, n1 = 84.0, 226.0, 13.0, 79.0, 89.0   # tête abaissée : cou court
-    left = [quad((60, 300), (60, 240), (84, 240), k / 16) for k in range(17)]
+    left = [quad_bezier((60, 300), (60, 240), (84, 240), k / 16) for k in range(17)]
     left = [p for p in left if p[0] < n0] + [(n0, 241.0)]
-    right = [quad((84, 240), (108, 240), (110, 266), k / 16) for k in range(17)]
+    right = [quad_bezier((84, 240), (108, 240), (110, 266), k / 16) for k in range(17)]
     right = [(n1, 241.0)] + [p for p in right if p[0] > n1] + [(110, 300)]
     a0 = math.atan2(math.sqrt(r * r - (n0 - hx) ** 2), n0 - hx)
     a1 = math.atan2(math.sqrt(r * r - (n1 - hx) ** 2), n1 - hx) + math.tau
@@ -162,11 +155,8 @@ def build_table(mats):
     child(lines, doc, bake_size=256)
 
     seal_g = group("Seal", parent=doc, location=(0.0105, -0.0055, 0.0003))
-    pts = circle(0.0036, 28, z=0.0012, jitter=0.0003, rng=random.Random(7))
-    seal = mesh_from_polys("SealWax", [pts], mats['seal'], normal_hint=(0, 0, 1))
-    solidify(seal, 0.0012, -1)
-    bevel(seal, 0.0004, 3)
-    child(seal, seal_g, bake_size=256, rough=0.45)
+    wax_seal("SealWax", seal_g, mats['seal'], 0.0036, 28, thickness=0.0012,
+             jitter=0.0003, seed=7, z=0.0012)
 
     pen_g = group("Pen", parent=pv, location=(0.030, 0.012, zt + 0.0011), rotation=(0.0, 0.0, math.radians(-18)))
     bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.0011, depth=0.030,
@@ -238,7 +228,7 @@ def animate(back_parts, towers, people, table, seal, pen, bubbles):
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/negocier_v1.png", "blender/negocier.blend")
+    args = parse_args("negocier")
     scene = reset()
     rng = random.Random(args.seed + 4)
 

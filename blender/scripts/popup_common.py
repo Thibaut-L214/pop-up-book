@@ -11,6 +11,8 @@ en y = 0, page du fond inclinée de BACK_TILT au-delà de la verticale, caméra 
 import argparse
 import math
 import os
+import random
+import re
 import sys
 
 import bmesh
@@ -22,17 +24,32 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 # --------------------------------------------------------------------------- args
 
 
-def parse_args(default_out, default_blend):
+def parse_args(step):
+    """Options d'un script d'étape. Sans --out, le rendu va dans le prochain
+    renders/<etape>_vN.png libre : un meilleur rendu n'est jamais écrasé par défaut."""
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
-    p.add_argument("--out", default=default_out)
-    p.add_argument("--blend", default=default_blend)
+    p.add_argument("--out", help="PNG de sortie (défaut : renders/<etape>_vN.png, N suivant)")
+    p.add_argument("--force", action="store_true", help="écraser --out s'il existe")
+    p.add_argument("--blend", default=f"blender/{step}.blend")
     p.add_argument("--samples", type=int, default=384)
     p.add_argument("--res-scale", type=float, default=1.0)
     p.add_argument("--seed", type=int, default=214)
     p.add_argument("--no-render", action="store_true")
     p.add_argument("--frame", type=int, default=0, help="image à rendre (défaut : la dernière)")
-    return p.parse_args(argv)
+    args = p.parse_args(argv)
+    if args.out is None:
+        args.out = next_render(step)
+    elif not args.no_render and not args.force and os.path.exists(abspath(args.out)):
+        p.error(f"{args.out} existe déjà : choisir un autre --out, ou --force pour l'écraser")
+    return args
+
+
+def next_render(step):
+    renders = abspath("renders")
+    versions = [int(m[1]) for f in (os.listdir(renders) if os.path.isdir(renders) else [])
+                if (m := re.fullmatch(rf"{step}_v(\d+)\.png", f))]
+    return f"renders/{step}_v{max(versions, default=0) + 1}.png"
 
 
 def abspath(p):
@@ -50,20 +67,28 @@ GUTTER_R = 0.007       # rayon de la pliure
 
 CARD_T = 0.0014        # carton gris
 BLACK_T = 0.0005       # papier noir ou gris fin (talus)
+PAPER_T = 0.0003       # papier fin (feuilles, pancartes, traits collés)
 
 # Timeline commune : image 1 = livre presque fermé, FRAME_END = pose de référence
 FPS = 24
 FRAME_END = 120
 BACK_START = math.radians(85)    # page du fond à l'image 1 : presque refermée
 
-# Marque-pages : couleurs linéaires des cinq étapes (couverture et page don) ;
-# aucun #ff6028, réservé au don
+# Charte : couleurs linéaires (hex sRGB en commentaire). Aucun #ff6028, réservé au
+# don : l'orange de la maquette devient RED partout ailleurs.
+RED = (0.58, 0.058, 0.008)          # #c94417
+BLUE = (0.115, 0.138, 0.693)        # #5f68d9
+VIOLET = (0.223, 0.254, 0.823)      # #828aea
+YELLOW = (0.97, 0.76, 0.23)         # #fce283
+PAPER_WHITE = (0.86, 0.86, 0.84)
+
+# Marque-pages des cinq étapes (couverture et page don)
 STEP_COLORS = (
-    (0.58, 0.058, 0.008),     # 1 Enquêter   #c94417
-    (0.11, 0.14, 0.69),       # 2 Révéler    #5f68d9
-    (0.86, 0.86, 0.84),       # 3 Mobiliser  blanc
-    (0.97, 0.76, 0.23),       # 4 Négocier   #fce283
-    (0.22, 0.25, 0.82),       # 5 Légiférer  #828aea
+    RED,             # 1 Enquêter
+    BLUE,            # 2 Révéler
+    PAPER_WHITE,     # 3 Mobiliser
+    YELLOW,          # 4 Négocier
+    VIOLET,          # 5 Légiférer
 )
 
 
@@ -197,6 +222,36 @@ def circle(r, n, cx=0.0, cy=0.0, z=0.0, jitter=0.0, rng=None):
     rad = (lambda: r + rng.uniform(-jitter, jitter)) if jitter else (lambda: r)
     return [Vector((cx + rad() * math.cos(math.tau * k / n), cy + rad() * math.sin(math.tau * k / n), z))
             for k in range(n)]
+
+
+def quad_bezier(p0, p1, p2, t):
+    """Point d'une courbe de Bézier quadratique en 2D (p1 : point de contrôle)."""
+    return ((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * p1[0] + t * t * p2[0],
+            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * p1[1] + t * t * p2[1])
+
+
+def stroke(p, q, width, normal):
+    """Trait droit de p à q, de largeur width, dans le plan de normale normal."""
+    n = Vector(normal).cross((q - p).normalized()) * width / 2
+    return [p - n, q - n, q + n, p + n]
+
+
+def check_mark(name, a, b, c, width, mat, normal):
+    """Coche découpée (deux traits a→b→c) en papier fin, face vers normal."""
+    ob = mesh_from_polys(name, [stroke(a, b, width, normal), stroke(b, c, width, normal)],
+                         mat, normal_hint=normal)
+    solidify(ob, PAPER_T * 0.5, -1)
+    return ob
+
+
+def wax_seal(name, parent, mat, radius, n, thickness, jitter, seed, z=0.0):
+    """Sceau de cire : disque irrégulier, épais et arrondi, brillant."""
+    pts = circle(radius, n, z=z, jitter=jitter, rng=random.Random(seed))
+    seal = mesh_from_polys(name, [pts], mat, normal_hint=(0, 0, 1))
+    solidify(seal, thickness, -1)
+    bevel(seal, 0.0004, 3)
+    child(seal, parent, bake_size=256, rough=0.45)
+    return seal
 
 
 def cutter_object(name, bm, parent=None):
@@ -343,6 +398,11 @@ def paper_material(name, base, *, rough=0.9, tone_var=0.10, fiber=1.0, bump=0.35
 
     L.new(shader, out.inputs['Surface'])
     return mat
+
+
+def wax_material():
+    return paper_material("SealRed", RED, rough=0.45, tone_var=0.12, bump=0.6,
+                          translucency=0.0, sss=0.0)
 
 
 def page_edge_material():

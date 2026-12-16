@@ -9,8 +9,6 @@ import { STEPS, T_END, smoothstep, num } from './steps.js';
 
 const params = new URLSearchParams(location.search);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const small = Math.min(innerWidth, innerHeight) < 700;
-const lowPower = small || (navigator.hardwareConcurrency || 4) <= 4;
 const forced = params.has('t') ? Number(params.get('t')) : null;   // ?t=0..1 pour les captures
 
 // Réglages d'une étape absents de steps.js : pose sans animation (still), part de la
@@ -20,6 +18,9 @@ const DEFAULTS = { still: 1, endAt: 0.75, bloom: 0.25 };
 const stage = document.querySelector('.stage');
 const canvas = stage.querySelector('canvas.gl');
 const poster = stage.querySelector('.poster');
+// Taille de la scène fixe, jamais innerWidth/innerHeight (barre d'adresse mobile)
+const small = Math.min(stage.clientWidth, stage.clientHeight) < 700;
+const lowPower = small || (navigator.hardwareConcurrency || 4) <= 4;
 
 const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) => {
   const name = el.dataset.step;
@@ -28,6 +29,7 @@ const sections = [...document.querySelectorAll('.scrolly[data-step]')].map((el) 
     el, name, step,
     view: null,          // scène chargée
     loading: null,
+    gen: 0,              // incrémenté au déchargement : un chargement en cours devient caduc
     current: reducedMotion ? step.still : 0,
   };
 });
@@ -65,12 +67,16 @@ function start() {
   sections.forEach((s) => io.observe(s.el));
 
   function load(sec) {
+    const gen = sec.gen;
     sec.loading ??= (async () => {
       const gltf = await loader.loadAsync(`assets/${sec.name}.glb`);
       const scene = new THREE.Scene();
       scene.background = new THREE.Color(sec.step.background);
       scene.add(gltf.scene);
+      const focus = gltf.scene.getObjectByName(sec.step.focus);
+      if (!focus) { disposeScene(scene); throw new Error(`objet « ${sec.step.focus} » absent du GLB`); }
 
+      const textures = new Set();
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         o.castShadow = true;
@@ -78,7 +84,11 @@ function start() {
         if (o.material.map) o.material.map.anisotropy = maxAniso;
         // sans tangentes, GLTFLoader inverse normalScale.y : on garde ce signe
         if (o.material.normalMap) o.material.normalScale.multiplyScalar(1.2);
+        materialTextures(o.material).forEach((tex) => textures.add(tex));
       });
+      // Petits écrans : textures à demi-taille (mémoire GPU divisée par 4, ~45 Mo par étape)
+      // (par image source : plusieurs textures peuvent partager la même)
+      if (lowPower) await Promise.all([...new Set([...textures].map((tex) => tex.source))].map(halveImage));
 
       // Table sombre sous le livre
       const table = new THREE.Mesh(new THREE.PlaneGeometry(4, 4),
@@ -102,17 +112,74 @@ function start() {
       // Shaders compilés hors de l'image (l'image de repli reste affichée) : sinon la
       // première image de l'étape gèle le défilement
       await renderer.compileAsync(scene, camera);
+      if (gen !== sec.gen) { disposeScene(scene); return; }   // déchargée entre-temps
       sec.view = {
         scene, camera, seek, update,
         tilt: num(params, 'tilt', sec.step.tilt),
         bloom: sec.step.bloom,
         baseFov: camera.fov,
-        focus: gltf.scene.getObjectByName(sec.step.focus),
+        focus,
       };
       resizeView(sec.view);
     })().catch((e) => console.error(`Étape ${sec.name} :`, e));
     return sec.loading;
   }
+
+  // Mémoire GPU : on ne garde que l'étape active et ses deux voisines (~170 Mo de
+  // textures par étape en pleine taille ; les sept ensemble font tomber un mobile).
+  function unloadFar(active) {
+    const i = sections.indexOf(active);
+    sections.forEach((s, j) => {
+      if (Math.abs(i - j) <= 1 || !s.loading) return;
+      s.gen++;
+      s.loading = null;
+      if (s.view) { disposeScene(s.view.scene); s.view = null; }
+    });
+  }
+
+  function materialTextures(m) {
+    return Object.values(m).filter((v) => v?.isTexture);
+  }
+
+  function disposeScene(scene) {
+    scene.traverse((o) => {
+      o.geometry?.dispose();
+      if (o.material) for (const m of [o.material].flat()) {
+        materialTextures(m).forEach((tex) => { tex.dispose(); tex.source.data?.close?.(); });
+        m.dispose();
+      }
+      if (o.isLight) o.shadow?.dispose();
+    });
+  }
+
+  async function halveImage(source) {
+    const img = source.data;
+    if (!img || img.width <= 512) return;
+    try {
+      const half = await createImageBitmap(img, {
+        resizeWidth: img.width >> 1, resizeHeight: img.height >> 1,
+        resizeQuality: 'high', premultiplyAlpha: 'none', colorSpaceConversion: 'none',
+      });
+      if (half.width >= img.width) { half.close(); return; }   // options de taille ignorées
+      source.data = half;
+      source.needsUpdate = true;
+      img.close?.();
+    } catch { /* navigateur sans createImageBitmap : pleine taille */ }
+  }
+
+  // Perte du contexte WebGL (mémoire saturée, onglet en arrière-plan) : l'image de repli
+  // reprend la main ; à la restauration, three.js recharge les ressources, on redessine.
+  let lost = false;
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    lost = true;
+    stage.classList.remove('is-ready');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    lost = false;
+    sizeKey = '';
+    posed = '';
+  });
 
   // ---------------------------------------------------------------- taille
   // Lue une fois par image (frame) ; renderer et post ne sont redimensionnés que si elle change.
@@ -163,9 +230,10 @@ function start() {
     // scène affichée ; image de repli tant que le GLB charge
     if (sec !== shown) {
       shown = sec;
-      if (sec) poster.src = `assets/${sec.name}_poster.webp`;
+      if (sec) { poster.src = `assets/${sec.name}_poster.webp`; unloadFar(sec); }
     }
     if (!sec) { stage.style.opacity = 0; return; }
+    if (lost) return;
 
     // p : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive
     const p = Math.min(1, Math.max(0, -r.top / (r.height - H)));

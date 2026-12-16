@@ -49,7 +49,9 @@ Alternative possible : Monoprix, qui retire de ses rayons tous les œufs de poul
 
 ## 5. Changer la loi — Faire entrer le changement dans la loi
 
-> Quand une pratique est interdite par la loi, elle l'est pour tous les animaux concernés, partout dans le pays.
+> Une loi s'applique dans tout le pays : ce qu'elle interdit l'est pour tous les élevages qu'elle vise.
+
+Formulation resserrée le 16/12/2026 : l'ancienne (« pour tous les animaux concernés, partout ») allait au-delà de l'exemple, qui ne vise que les bâtiments nouveaux ou réaménagés.
 
 **Exemple :** La loi EGalim du 30 octobre 2018 (article 68) interdit la mise en production de tout bâtiment nouveau ou réaménagé d'élevage de poules pondeuses en cages.
 
@@ -65,5 +67,6 @@ Alternative liée au fil d'Alès : la loi EGalim (article 71) ouvre une expérim
 > Chaque étape de ce livre est rendue possible par les dons. [Phrase sur l'indépendance financière de L214, à valider]
 
 - Bouton : https://www.l214.com/agir/faire-un-don/ (page officielle trouvée par recherche ; formulaire hébergé par iRaiser sur faire-un-don.l214.com).
-- Réduction d'impôt : 66 % du don, dans la limite de 20 % du revenu imposable, pour un particulier imposable en France. Lu dans le résumé de la page « Faire un don » de L214, et conforme au régime général (service-public.fr, fiche F426). À relire sur la page de L214 avant publication.
+- [Vérifié] Réduction d'impôt, page « Faire un don » de L214 (relue le 16/12/2026) : « 66 % du montant de votre don à L214 est déductible de votre impôt sur le revenu, dans la limite de 20% de vos revenus imposables ». https://www.l214.com/agir/faire-un-don/
+- [Vérifié] Service-public, fiche F426 (vérifiée le 15 avril 2026 par l'administration) : « La réduction d'impôt est de 66 % du montant des dons », « dans la limite de 20 % du revenu imposable ». https://www.service-public.gouv.fr/particuliers/vosdroits/F426
 - À compléter : la phrase sur l'indépendance financière. Je n'ai trouvé aucune source sur la répartition dons / autres ressources ; le rapport d'activité 2025 de L214 est le document à consulter.

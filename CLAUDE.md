@@ -2,7 +2,7 @@
 
 ## But
 
-Livre pop-up en papier découpé, en scrollytelling web : « De l'enquête à la loi ». Cinq étapes sur la même mécanique (on tourne la page, la scène se déplie) : **Enquêter, Révéler, Mobiliser, Négocier, Légiférer**, puis une page don.
+Livre pop-up en papier découpé, en scrollytelling web : « De l'enquête à la loi ». Cinq étapes sur la même mécanique (on tourne la page, la scène se déplie) : **Enquêter, Révéler, Mobiliser, Négocier, Changer la loi**, puis une page don.
 
 Maquette SVG de référence : https://claude.ai/artifact/Xdwajobayo7dh6RGxXxCoF
 Projet voisin, à ne pas modifier : `~/code/L214/une-vie-en-6-minutes` (scrollytelling three.js toon).
@@ -57,20 +57,28 @@ BLENDER=/Applications/Blender.app/Contents/MacOS/Blender
 Rendu d'une étape (construit la scène, sauve le `.blend`, rend le PNG) :
 
 ```bash
-$BLENDER -b -P blender/scripts/build_reveler.py -- --out renders/reveler_v4.png
+$BLENDER -b -P blender/scripts/build_reveler.py
 ```
 
-Options : `--samples N`, `--res-scale 0.5` (aperçu rapide), `--frame N` (1 = livre presque fermé, 120 = pose finale, défaut), `--no-render` (sauve seulement le `.blend`).
+Sans `--out`, le PNG va dans le prochain `renders/<etape>_vN.png` libre ; un `--out` existant est refusé sans `--force` (`renders/` est hors git : un meilleur rendu écrasé est perdu). Autres options : `--help` du script. `--frame` vaut par défaut la pose finale (120), sauf pour la couverture (1 : livre fermé).
 
 Bake + export GLB (lit le `.blend`, ne le réécrit pas ; PNG cuits dans `build/bake/<etape>/`, ignoré) :
 
 ```bash
-$BLENDER -b blender/reveler.blend -P blender/scripts/bake_export.py -- --out web/assets/reveler.glb
+$BLENDER -b blender/reveler.blend -P blender/scripts/bake_export.py
 ```
+
+Sans option, la sortie est `web/assets/<etape>.glb` et l'échelle des textures vient de la propriété `tex_scale` de la scène, posée par le script d'étape (la couverture cuit à 0,5) : la commande nue reproduit le GLB livré.
 
 Piège d'export : ne jamais animer une échelle jusqu'à 0 (l'exporteur glTF inverse la matrice du parent à l'image 1, les enfants partent à l'infini) ; descendre à 0,02.
 
 Cuit chaque mesh rendu : couleur + normal map (fibres). Propriétés personnalisées lues sur les objets : `bake_size` (sinon déduite de la taille), `rough`, `role` (`glow` = émissif réglé dans three.js). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_<etape>.py --no-render`, puis `bake_export.py`.
+
+Contrôle rapide, sans rendu (une dizaine de secondes) : chaque script d'étape construit sa scène dans un dossier temporaire, puis `tools/check_assets.py` vérifie que chaque section de la page a son GLB, sa caméra, ses animations, les objets nommés que lit `steps.js` et son image de repli :
+
+```bash
+sh tools/smoke.sh
+```
 
 Serveur local sans cache (port 8214, aussi déclaré dans `.claude/launch.json`) :
 
@@ -81,13 +89,13 @@ python3 tools/serve.py
 ## Page three.js (`web/`)
 
 - three.js 0.170 via importmap CDN, pas de build.
-- Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver).
+- Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver). Mémoire GPU : seules l'étape active et ses deux voisines restent chargées (~170 Mo de textures par étape), et sur petit écran ou machine modeste (`lowPower`) les textures sont réduites de moitié au chargement ; sans cela, un défilement complet sature un mobile.
 - Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section. Options par étape dans `steps.js` (défauts dans `main.js`) : `tilt`, `bloom` (force du halo, à baisser sous une forte lumière blanche), `endAt`, `still`. La dernière section ne s'efface pas : la scène reste sous le bouton de don.
 - Hauteur d'écran : `stage.clientHeight`, jamais `innerHeight`.
 - `src/steps.js` : une entrée par étape (sujet de la mise au point, force du tilt-shift, lumières recréées en JS, effets pilotés par le temps) ; GLB et image de repli suivent le nom de l'étape (`assets/<etape>.glb`, `assets/<etape>_poster.webp`). Les timings reprennent ceux du script Blender de l'étape.
 - `src/post.js` : GTAO (desktop seulement), tilt-shift centré sur le sujet, bloom, tone mapping AgX, puis contraste et saturation (équivalent du look AgX « Medium High Contrast » de Blender), split-tone, vignettage, grain. `BokehPass` écarté : il noircissait l'image.
 - Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées).
-- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `tilt`, `exposure` ; étape 1 : `moon`, `fill`, `hemi`, `warm` ; étape 2 : `key`, `fill`, `bounce`, `hemi`.
+- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `tilt`, `exposure` ; ceux des lumières de chaque étape sont les `num(params, '…')` de `steps.js`.
 - Captures dans le panneau navigateur : faire défiler jusqu'à la section, puis masquer `.stage .poster` (l'image de repli) et les `.step`.
 - Sans WebGL ni JS, chaque section montre son image fixe (`.fallback`).
 - `prefers-reduced-motion` : chaque scène est affichée dépliée, sans animation.

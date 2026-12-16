@@ -4,6 +4,9 @@ Usage (depuis la racine du dépôt, après build_<etape>.py --no-render) :
     /Applications/Blender.app/Contents/MacOS/Blender -b blender/<etape>.blend \
         -P blender/scripts/bake_export.py -- [--out web/assets/<etape>.glb] [--tex-scale 1.0]
 
+--tex-scale vaut par défaut la propriété tex_scale de la scène (posée par le script
+d'étape, 1.0 sinon) : la commande sans option reproduit le GLB livré.
+
 Ce qui est cuit, par objet : couleur (pass Diffuse/Color) et normal map tangente
 (fibres du papier en bump). Roughness constante par matière (sa variation est
 négligeable). La lumière n'est PAS cuite : les pièces bougent pendant le dépliage,
@@ -33,7 +36,7 @@ def parse_args():
     argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     p = argparse.ArgumentParser()
     p.add_argument("--out", help="défaut : web/assets/<nom du .blend>.glb")
-    p.add_argument("--tex-scale", type=float, default=1.0)
+    p.add_argument("--tex-scale", type=float, help="défaut : propriété tex_scale de la scène, sinon 1.0")
     p.add_argument("--cache", default="build/bake", help="PNG cuits (ignoré par git) ; un sous-dossier par .blend")
     return p.parse_args(argv)
 
@@ -156,9 +159,10 @@ def main():
         anchor.matrix_world = ob.matrix_world.copy()
         bpy.data.objects.remove(ob, do_unlink=True)
 
+    tex_scale = args.tex_scale or scene.get("tex_scale", 1.0)
     for ob in todo:
         size = ob.get("bake_size") or next(px for d, px in SIZE_BY_DIM if max(ob.dimensions) >= d)
-        sz = max(128, int(size * args.tex_scale))
+        sz = max(128, int(size * tex_scale))
         print(f"[bake] {ob.name} {sz}px", flush=True)
         imgs = bake(ob, sz, cache)
         export_material(ob, imgs, ob.get("rough", 0.9), ob.get("role"))

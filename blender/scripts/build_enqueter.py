@@ -211,7 +211,7 @@ def animate(back_parts, back_extra):
 
 
 def main():
-    args = parse_args("renders/enqueter_v1.png", "blender/enqueter.blend")
+    args = parse_args("enqueter")
     scene = reset()
     rng = random.Random(args.seed)
 

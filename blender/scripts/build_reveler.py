@@ -70,9 +70,9 @@ def step_materials():
                   sheen=0.25),
         'tvscreen': P("TvScreen", (0.20, 0.21, 0.23), rough=0.7, tone_var=0.06, bump=0.3,
                       translucency=0.0, sss=0.0),
-        'play': P("PlayRed", (0.58, 0.058, 0.008), rough=0.85, tone_var=0.08, bump=0.4,
+        'play': P("PlayRed", RED, rough=0.85, tone_var=0.08, bump=0.4,
                   translucency=0.02, sss=0.0),
-        'phonescreen': P("PhoneScreen", (0.11, 0.14, 0.69), rough=0.7, tone_var=0.06, bump=0.3,
+        'phonescreen': P("PhoneScreen", BLUE, rough=0.7, tone_var=0.06, bump=0.3,
                          translucency=0.0, sss=0.0),
         'phoneoff': P("PhoneOff", (0.05, 0.05, 0.06), rough=0.65, tone_var=0.05, bump=0.2,
                       translucency=0.0, sss=0.0),
@@ -284,7 +284,7 @@ def animate(back_parts, sun, rays, news, tv, phones, fans, key_light, glows):
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/reveler_v1.png", "blender/reveler.blend")
+    args = parse_args("reveler")
     scene = reset()
     rng = random.Random(args.seed + 2)
 

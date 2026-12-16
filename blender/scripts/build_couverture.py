@@ -169,10 +169,11 @@ def animate(back, cover, cam, focus, lamp, fill, moon, world_strength):
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/couverture_v1.png", "blender/couverture.blend")
+    args = parse_args("couverture")
     if not args.frame:
         args.frame = 1                 # l'image de référence est le livre fermé
     scene = reset()
+    scene["tex_scale"] = 0.5           # bake : livre fermé, vu de loin ; textures à demi-taille
 
     mats = book_materials()
     mats.update(step_materials())

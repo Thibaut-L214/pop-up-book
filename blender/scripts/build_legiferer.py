@@ -24,7 +24,6 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
 
-PAPER_T = 0.0003
 TALUS_Y = (-0.130, -0.172)
 
 # Gradins : rayon extérieur, y, matière, images du dépliage (fond → devant)
@@ -47,8 +46,8 @@ def step_materials():
     return {
         'tier0': P("Tier0", (0.040, 0.041, 0.178), **CARD),         # #393a75
         'tier1': P("Tier1", (0.078, 0.087, 0.392), **CARD),         # #4f53a8
-        'tier2': P("Tier2", (0.115, 0.138, 0.693), **CARD),         # #5f68d9
-        'tier3': P("Tier3", (0.223, 0.254, 0.823), **CARD),         # #828aea
+        'tier2': P("Tier2", BLUE, **CARD),
+        'tier3': P("Tier3", VIOLET, **CARD),
         'aisle': P("AisleCream", (0.95, 0.89, 0.72), rough=0.86, tone_var=0.05, bump=0.3,
                    translucency=0.05, sss=0.0),                      # #fef7e2
         'tribune': P("TribuneDark", (0.014, 0.013, 0.016), rough=0.78, tone_var=0.15, bump=0.5,
@@ -63,13 +62,12 @@ def step_materials():
                  translucency=0.0, sss=0.0),
         'line': P("LineGrey", (0.61, 0.61, 0.62), rough=0.8, tone_var=0.04, bump=0.2,
                   translucency=0.0, sss=0.0),                        # #cdcdce
-        'seal': P("SealRed", (0.58, 0.058, 0.008), rough=0.45, tone_var=0.12, bump=0.6,
-                  translucency=0.0, sss=0.0),                        # #c94417
+        'seal': wax_material(),
         'white': P("CheckWhite", (0.9, 0.9, 0.88), rough=0.85, tone_var=0.03, bump=0.2,
                    translucency=0.05, sss=0.0),
-        'ray': P("RayYellow", (0.97, 0.76, 0.23), rough=0.88, tone_var=0.06, bump=0.4,
-                 translucency=0.08, sss=0.0),                        # #fce283
-        'talus': P("YellowTalus", (0.97, 0.76, 0.23), rough=0.86, tone_var=0.06, bump=0.5,
+        'ray': P("RayYellow", YELLOW, rough=0.88, tone_var=0.06, bump=0.4,
+                 translucency=0.08, sss=0.0),
+        'talus': P("YellowTalus", YELLOW, rough=0.86, tone_var=0.06, bump=0.5,
                    translucency=0.05, sss=0.0),
         'talus2': P("YellowTalus2", (0.80, 0.55, 0.12), rough=0.86, tone_var=0.06, bump=0.5,
                     translucency=0.04, sss=0.0),
@@ -156,19 +154,10 @@ def build_scroll(mats):
         child(r, rg, bake_size=256, rough=0.8)
 
     seal_g = group("ScrollSeal", parent=g, location=(W - 0.015, -H / 2 + 0.010, 0.0012))
-    pts = circle(0.0068, 32, jitter=0.0004, rng=random.Random(11))
-    seal = mesh_from_polys("ScrollSealWax", [pts], mats['seal'], normal_hint=(0, 0, 1))
-    solidify(seal, 0.0013, -1)
-    bevel(seal, 0.0004, 3)
-    child(seal, seal_g, bake_size=256, rough=0.45)
-    t = 0.0012
+    wax_seal("ScrollSealWax", seal_g, mats['seal'], 0.0068, 32, thickness=0.0013,
+             jitter=0.0004, seed=11)
     a, b, c = Vector((-0.003, 0.0, 0.0004)), Vector((-0.0008, -0.0022, 0.0004)), Vector((0.0032, 0.0026, 0.0004))
-    def seg(p, q):                       # noqa: E306
-        d = (q - p).normalized()
-        n = Vector((-d.y, d.x, 0.0)) * t / 2
-        return [p - n, q - n, q + n, p + n]
-    chk = mesh_from_polys("ScrollSealCheck", [seg(a, b), seg(b, c)], mats['white'], normal_hint=(0, 0, 1))
-    solidify(chk, PAPER_T * 0.5, -1)
+    chk = check_mark("ScrollSealCheck", a, b, c, 0.0012, mats['white'], normal=(0, 0, 1))
     child(chk, seal_g, bake_size=256)
     return g, sheet_g, bpy.data.objects["RollerRightPivot"], seal_g
 
@@ -224,7 +213,7 @@ def animate(back_parts, hub, tiers, tribune, scroll, sheet_g, roller_r, seal_g, 
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/legiferer_v1.png", "blender/legiferer.blend")
+    args = parse_args("legiferer")
     scene = reset()
     rng = random.Random(args.seed + 5)
 

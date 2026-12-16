@@ -23,7 +23,6 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
 
-PAPER_T = 0.0003
 CROWD_T = 0.0010       # carton des silhouettes
 
 # Rangs : (nom, y, hauteur d'une silhouette, nombre, matière, images du dépliage)
@@ -52,13 +51,13 @@ def step_materials():
     return {
         'crowd_back': P("CrowdBack", (0.040, 0.041, 0.178), **CARD),       # #393a75
         'crowd_mid': P("CrowdMid", (0.078, 0.087, 0.392), **CARD),         # #4f53a8
-        'crowd_front': P("CrowdFront", (0.115, 0.138, 0.693), **CARD),     # #5f68d9
+        'crowd_front': P("CrowdFront", BLUE, **CARD),
         'white': P("SignWhite", (0.85, 0.85, 0.83), rough=0.88, tone_var=0.04, bump=0.35,
                    translucency=0.08, sss=0.0),
-        'yellow': P("SignYellow", (0.97, 0.76, 0.23), rough=0.88, tone_var=0.06, bump=0.35,
+        'yellow': P("SignYellow", YELLOW, rough=0.88, tone_var=0.06, bump=0.35,
                     translucency=0.08, sss=0.0),
-        'red': P("HeartRed", (0.58, 0.058, 0.008), rough=0.85, tone_var=0.06, bump=0.3,
-                 translucency=0.03, sss=0.0),                               # #c94417
+        'red': P("HeartRed", RED, rough=0.85, tone_var=0.06, bump=0.3,
+                 translucency=0.03, sss=0.0),
         'ink': P("SignInk", (0.03, 0.03, 0.035), rough=0.7, tone_var=0.08, bump=0.2,
                  translucency=0.0, sss=0.0),
         'stick': P("StickCard", (0.05, 0.045, 0.04), rough=0.8, tone_var=0.1, bump=0.4,
@@ -163,14 +162,8 @@ def build_petition(mats, i):
     sheet = box(f"PetitionSheet{i}", -w / 2, w / 2, -0.0002, 0.0001, -h / 2, h / 2, mats['white'])
     child(sheet, g, bake_size=256)
     yf = -0.0004
-    t = 0.0014                        # épaisseur du trait de la coche
     a, b, c = Vector((-0.005, yf, 0.0)), Vector((-0.0015, yf, -0.004)), Vector((0.006, yf, 0.0055))
-    def seg(p, q):                    # noqa: E306
-        d = (q - p).normalized()
-        n = Vector((-d.z, 0.0, d.x)) * t / 2
-        return [p - n, q - n, q + n, p + n]
-    chk = mesh_from_polys(f"PetitionCheck{i}", [seg(a, b), seg(b, c)], mats['red'], normal_hint=(0, -1, 0))
-    solidify(chk, PAPER_T * 0.5, -1)
+    chk = check_mark(f"PetitionCheck{i}", a, b, c, 0.0014, mats['red'], normal=(0, -1, 0))
     child(chk, g, bake_size=256)
     ln = mesh_from_polys(f"PetitionLine{i}", [[Vector((-0.0065, yf, -0.0095)), Vector((0.0065, yf, -0.0095)),
                                                Vector((0.0065, yf, -0.008)), Vector((-0.0065, yf, -0.008))]],
@@ -224,7 +217,7 @@ def animate(back_parts, rows, signs, petitions):
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/mobiliser_v1.png", "blender/mobiliser.blend")
+    args = parse_args("mobiliser")
     scene = reset()
     rng = random.Random(args.seed + 3)
 

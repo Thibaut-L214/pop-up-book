@@ -23,7 +23,6 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import *  # noqa: E402,F401,F403  (briques du livre, voir popup_common.py)
 
-PAPER_T = 0.0003
 
 # Tracé de la maquette (repère SVG, y vers le bas) : silhouette, queue, œil
 PIG_PATH = ("M96 248 L96 216 Q92 160 150 150 L232 146 Q262 120 276 136 Q300 144 300 176 "
@@ -79,9 +78,7 @@ def svg_polyline(d, steps=14):
             p2 = (float(toks[i + 3]), float(toks[i + 4]))
             p0 = cur
             for k in range(1, steps + 1):
-                t = k / steps
-                pts.append(((1 - t) ** 2 * p0[0] + 2 * (1 - t) * t * c1[0] + t * t * p2[0],
-                            (1 - t) ** 2 * p0[1] + 2 * (1 - t) * t * c1[1] + t * t * p2[1]))
+                pts.append(quad_bezier(p0, c1, p2, k / steps))
             cur = p2
             i += 5
         elif c == 'Z':
@@ -245,7 +242,7 @@ def animate(back_parts, sheet, dash_groups, eye, scissors, tabs):
 # --------------------------------------------------------------------------- main
 
 def main():
-    args = parse_args("renders/don_v1.png", "blender/don.blend")
+    args = parse_args("don")
     scene = reset()
 
     mats = book_materials()
