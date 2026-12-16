@@ -38,7 +38,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | Étape | Script | Meilleur rendu | Ambiance |
 |---|---|---|---|
 | 0 Couverture | `build_couverture.py` | `renders/couverture_v2.png` (image 1) | livre fermé sous une lampe ; la couverture s'ouvre ; marque-pages = menu des étapes |
-| 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v3.png` | nuit, lune découpée, hangar, porte entrouverte |
+| 1 Enquêter | `build_enqueter.py` | `renders/enqueter_v4.png` | nuit, lune découpée, hangar d'élevage de trois quarts (long, bas, tôle ondulée, lanterneau, fentes de ventilation, silo) ; patron à plat qui se plie pièce par pièce autour de ses plis (`HINGES`), porte entrouverte |
 | 2 Révéler | `build_reveler.py` | `renders/reveler_v3.png` | aube, soleil de papier, une, télé, téléphones |
 | 3 Mobiliser | `build_mobiliser.py` | `renders/mobiliser_v2.png` | plein jour, foule en trois rangs, pancartes, pétitions qui s'envolent |
 | 4 Négocier | `build_negocier.py` | `renders/negocier_v2.png` | lumière de bureau, trois tours, face à face, bulles, engagement scellé |

@@ -122,11 +122,11 @@ def main():
     # La double page d'Enquêter, repliée dans le livre fermé (pose de son image 1). Ses
     # textures gardent la taille de l'étape 1 (tex_scale 1) : on coupe de l'une à l'autre.
     before = set(bpy.data.objects)
-    back_children, _, building, talus = enqueter.build_spread(mats, args.seed)
+    back_children, _, _, talus = enqueter.build_spread(mats, args.seed)
     for ob in set(bpy.data.objects) - before:
         if ob.type == 'MESH':
             ob["tex_scale"] = 1.0
-    folded(building, depth_axis=1)
+    enqueter.fold_hangar()                              # le hangar : patron à plat
     for pv in talus:
         folded(pv)
     O = bpy.data.objects
