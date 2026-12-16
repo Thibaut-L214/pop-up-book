@@ -145,6 +145,14 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   padding: 0 1rem;
   pointer-events: none;
 }
+/* Temps de pause en fin d'étape : la scène reste dépliée, sans carte, avant le tourne-page
+   (qui démarre quand le bas de la section atteint le bas de l'écran). Sans lui, la dernière
+   carte se lisait pendant que la scène se repliait. Pas après le don : rien ne suit. */
+.scrolly:not(.scrolly-don) .steps::after {
+  content: "";
+  display: block;
+  height: 60svh;
+}
 .step {
   min-height: 110svh;
   display: flex; flex-direction: column; justify-content: flex-end;

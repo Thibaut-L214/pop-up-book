@@ -1,32 +1,38 @@
 # Textes du livre : version temporaire, à valider
 
 Titres et textes courants : repris de la maquette (artifact « De l'enquête à la loi »).
-Exemples : rédigés à partir des sources ci-dessous, vérifiées le 15 décembre 2026.
+Exemples : rédigés à partir des sources ci-dessous, vérifiées le 15 décembre 2026 (fil LDC : le 16 décembre 2026).
 Rien n'est publiable sans relecture par L214 (exactitude, ton, choix des exemples).
 
 Statut : **[Vérifié]** = phrase lue sur la source. **[Déclaratif]** = chiffre ou fait donné par L214 elle-même, lu dans un document de L214. **[À vérifier]** = trouvé dans un résumé ou une source secondaire, pas encore relu sur la source primaire : jamais affiché tel quel sur la page.
+
+## Fil rouge : la campagne LDC sur les poulets (choisi le 16/12/2026)
+
+Les exemples des étapes 1 à 4 suivent un seul cas : l'enquête de Belforêt-en-Perche (Orne, 2024) dans un élevage qui fournit LDC, la campagne de L214 contre LDC, puis l'engagement du groupe en juillet 2025. Choisi dans la base Notion « Enquêtes L214 - The list ! » (enquête n° 150) : c'est la chaîne récente la plus complète. Aucune enquête récente de la base ne va jusqu'à une loi ; l'étape 5 présente donc la suite à obtenir, avec un précédent (EGalim, poules pondeuses).
+
+Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'historique git de ce fichier. Il ne collait plus à la scène d'Enquêter, devenue un hangar d'élevage.
 
 ## 1. Enquêter — Entrer là où personne ne regarde
 
 > Des enquêteurs et enquêtrices filment l'intérieur des élevages et des abattoirs, ces lieux fermés que le public ne voit jamais.
 
-**Exemple :** Au printemps 2015, des images sont filmées en caméra cachée dans l'abattoir municipal d'Alès, dans le Gard.
+**Exemple :** En avril 2024, des images sont tournées à Belforêt-en-Perche, dans l'Orne, dans un élevage qui fournit le groupe LDC (marques Le Gaulois, Maître CoQ). Dans deux hangars, il y a plus de poulets et de dindes que la préfecture n'en autorise.
 
-- [Vérifié] franceinfo : images « filmées en caméra cachée au printemps 2015 ». https://www.franceinfo.fr/environnement/biodiversite/animaux/bien-etre-animal/abattoir-ales/
-- [Vérifié] Réussir (15 octobre 2015) : tournage « pendant dix jours d'avril à mai 2015 ». https://www.reussir.fr/lesmarches/labattoir-municipal-dales-ferme-apres-une-video
+- [Déclaratif] Communiqué L214 du 23 mai 2024 : images d'avril 2024 ; l'exploitation « fournit le groupe LDC (marques Le Gaulois, Maître CoQ) » ; « deux hangars dans lesquels le nombre de poulets et de dindes dépasse celui autorisé par la préfecture ». https://www.l214.com/communications/20240523-enquete-poulets-ldc-orne/
+- Non repris : autorisation de 30 000 poulets, projet d'extension à 58 000 (même communiqué) ; nombre d'animaux constaté : non chiffré par la source.
+- Attention : la page https://www.l214.com/enquetes/2024/poulets-ldc-orne/ affiche le bilan de la campagne, pas l'enquête ; citer le communiqué.
 
 ## 2. Révéler — Mettre les images sous les yeux de tous
 
 > Les images sont rendues publiques [à compléter : vérification, presse]. Ce qui était caché devient public, et impossible à ignorer.
 
-- [À vérifier] Phrase d'origine de la maquette : « Les images sont vérifiées, puis publiées avec la presse. » Le processus de vérification et le partenariat presse sont à décrire par L214 (aucune source relue) ; « rendues publiques » est attesté par l'exemple ci-dessous.
+- [À vérifier] Phrase d'origine de la maquette : « Les images sont vérifiées, puis publiées avec la presse. » Le processus de vérification est à décrire par L214.
 
-**Exemple :** Le 14 octobre 2015, L214 diffuse les images d'Alès et porte plainte auprès du procureur. Le maire ferme l'abattoir à titre conservatoire. Le 22 mars 2016, l'Assemblée nationale constitue une commission d'enquête sur les conditions d'abattage.
+**Exemple :** Le 23 mai 2024, L214 publie l'enquête, présentée par Stéphane Bern, et porte plainte contre l'élevage et LDC. Le jour même, Ouest-France, BFMTV, Le Parisien et France 3 Normandie en parlent.
 
-- [Vérifié] franceinfo : diffusion « mercredi 14 octobre » ; plainte « auprès du procureur de la République d'Alès » ; fermeture « à titre conservatoire par le maire ».
-- [Vérifié] Sénat, question écrite du 22/10/2015 : « fermé à titre conservatoire lorsque le scandale a été rendu public ». https://www.senat.fr/questions/base/2015/qSEQ151018467.html
-- [Vérifié] Assemblée nationale, rapport n° 4312 (p. 7) : commission d'enquête « constituée le 22 mars 2016 ». https://www.assemblee-nationale.fr/14/pdf/rapports/r4312.pdf
-- [Vérifié] Assemblée nationale, compte rendu n° 32 du 14 décembre 2016 : commission créée « à la suite de la diffusion par l'association L214 de vidéos » ; « près de quarante auditions ou tables rondes publiques ». https://www.assemblee-nationale.fr/14/pdf/cr-eco/16-17/c1617032.pdf
+- [Déclaratif] Communiqué du 23 mai 2024 : enquête présentée par Stéphane Bern, qui habite à proximité ; « L214 porte plainte contre l'élevage et LDC » auprès de la procureure d'Alençon ; demande au préfet de refuser l'extension ; manifestation le 28 mai devant la préfecture d'Alençon. https://www.l214.com/communications/20240523-enquete-poulets-ldc-orne/
+- [Déclaratif] Revue de presse L214 (29 entrées) : Ouest-France, BFMTV, Le Parisien, France 3 Normandie, Actu.fr, La Voix du Nord, entre autres, datés du 23 mai 2024 (France 3 Normandie aussi le 28 mai). https://www.l214.com/revue-de-presse/revue-de-presse-enquete-stephane-bern-et-l214-denoncent-lextension-dun-elevage-de-30-000-poulets-dans-lorne/
+- [À vérifier] Décision du préfet sur l'extension et suites de la plainte : absentes des sources lues.
 
 ## 3. Mobiliser — Transformer l'indignation en action
 
@@ -36,33 +42,34 @@ Statut : **[Vérifié]** = phrase lue sur la source. **[Déclaratif]** = chiffre
 
 - [Vérifié] Reporterre (18 juillet 2025) : « plus de trois ans que L214 menait une campagne auprès du public ». https://reporterre.net/Historique-un-geant-de-la-volaille-s-engage-a-changer-ses-pratiques-d-elevage-et-abattage
 
-À compléter (emplacement « [à compléter] » dans la page) : la maquette prévoit une pétition avec nombre de signataires et date. Écarté faute de source vérifiable : un total de 145 000 signatures pour une pétition demandant une commission d'enquête sur les abattoirs, cité dans un résumé de recherche mais absent de la page actuelle des pétitions de L214. À demander à L214, avec la source de l'archive.
+**Exemple :** En octobre 2024, avec « Tournons le dos », des personnes retournent en magasin les barquettes Le Gaulois, Marie ou Maître CoQ, et des rassemblements ont lieu dans 35 villes. Un an plus tard, plus de 190 000 barquettes ont été retournées.
+
+- [Déclaratif] Page de campagne L214 : action du 17 octobre 2024, barquettes Le Gaulois, Marie ou Maître CoQ à retourner en supermarché ; « des happenings se sont déroulés dans 35 villes en France le 19 octobre » ; « un an plus tard, plus de 190 000 barquettes avaient été retournées ». Le chiffre est déclaré par les participants sur tournonsledos.fr (à confirmer avec L214). https://www.l214.com/stop-cruaute/ldc/
+- Autres actions sur la même page : Trocadéro avec Nagui (daté du 15 février 2024 par L214, du 15 février 2025 par une légende Reporterre : à trancher avant tout usage), poulet gonflable à Sablé-sur-Sarthe (22 août 2024).
+- [Déclaratif, non repris] Pétition adressée à LDC « déjà soutenue par plus de 160 000 personnes » (note du communiqué du 24 avril 2023 sur l'enquête Doux) ; pas de chiffre daté plus récent. https://www.l214.com/communications/20230419-doux-enquete-poulets-bretons-exportation-arabie-saoudite/
 
 ## 4. Négocier — Obtenir l'engagement des entreprises
 
 > Face à la pression, marques et enseignes s'engagent à changer leurs pratiques. Ensuite, on vérifie qu'elles tiennent parole.
 
-**Exemple :** Le 17 juillet 2025, le groupe LDC s'engage à respecter les critères de l'European Chicken Commitment d'ici 2028. [à compléter]
+**Exemple :** Le 17 juillet 2025, le groupe LDC s'engage à respecter d'ici 2028 les critères de l'European Chicken Commitment : fin des souches à croissance ultrarapide, lumière naturelle, perchoirs.
 
-- [Vérifié] Reporterre : décision « le 17 juillet » 2025, engagement « d'ici 2028 », LDC « détient les marques de poulets Le Gaulois et Maître CoQ ».
-- [À vérifier] Suivi par L214 jusqu'en 2028 : annoncé par L214 (cité dans les résultats de recherche, communiqué non relu directement). Retiré de la page (« [à compléter] ») tant que le communiqué n'est pas relu ; phrase d'origine : « L214 suivra la mise en œuvre jusqu'à cette échéance. »
-
-Alternative possible [À vérifier] : Monoprix, qui retire de ses rayons tous les œufs de poules en cage le 11 avril 2016, après des campagnes de L214 (source secondaire : economiematin.fr ; à vérifier sur une source primaire).
+- [Vérifié] Reporterre : décision « le 17 juillet » 2025, engagement « d'ici 2028 » ; critères : arrêt des souches à croissance ultrarapide, lumière naturelle et perchoirs, abattage qui « évite l'accrochage des animaux conscients ». https://reporterre.net/Historique-un-geant-de-la-volaille-s-engage-a-changer-ses-pratiques-d-elevage-et-abattage
+- [Déclaratif] Page de campagne L214 : engagement pour Le Gaulois et Maître CoQ. https://www.l214.com/stop-cruaute/ldc/
+- Non repris : la densité. Reporterre écrit « de 20 à 15 poulets par m² » ; L214 exprime la densité de l'ECC en kg/m² (30 kg/m² au maximum, communiqué du 24 avril 2023). À faire trancher par L214.
+- [À vérifier] Suivi de l'engagement par L214 jusqu'en 2028 : absent des sources lues.
 
 ## 5. Changer la loi — Faire entrer le changement dans la loi
 
-> Une loi s'applique dans tout le pays : ce qu'elle interdit l'est pour tous les élevages qu'elle vise.
+> L'engagement de LDC ne vaut que pour ses marques. Une loi s'applique dans tout le pays : ce qu'elle interdit l'est pour tous les élevages qu'elle vise. [à compléter : la prochaine étape demandée par L214 pour les poulets, avec sa source]
 
-Formulation resserrée le 16/12/2026 : l'ancienne (« pour tous les animaux concernés, partout ») allait au-delà de l'exemple, qui ne vise que les bâtiments nouveaux ou réaménagés.
+- Aucune loi sur la densité ou les races de poulets de chair dans les sources lues : l'ECC est un engagement volontaire. La demande législative de L214 (France ou Union européenne) est à fournir par L214, avec sa source.
 
-**Exemple :** La loi EGalim du 30 octobre 2018 (article 68) interdit la mise en production de tout bâtiment nouveau ou réaménagé d'élevage de poules pondeuses en cages.
+**Exemple :** C'est déjà arrivé pour les poules pondeuses : la loi EGalim du 30 octobre 2018 (article 68) interdit la mise en production de tout bâtiment nouveau ou réaménagé d'élevage de poules pondeuses en cages.
 
 - [Vérifié] Conseil d'État (28 mai 2021) : l'article 68 interdit « la mise en production de tout bâtiment nouveau ou réaménagé d'élevage de poules pondeuses élevées en cages » ; modalités fixées par décret. https://conseil-etat.fr/actualites/elevage-de-poules-en-batterie-le-gouvernement-a-6-mois-pour-prendre-le-decret-permettant-leur-interdiction-effective
-- [À vérifier] Décret d'application n° 2021-1647 du 14 décembre 2021 (cité dans les résultats de recherche, non relu sur Légifrance ; absent de la page).
-
-Point de vigilance : la page ne dit pas que cette loi découle de l'action de L214. Le texte de l'exemple ne l'affirme pas non plus. Si L214 veut revendiquer un lien, il faut une source.
-
-Alternative liée au fil d'Alès : la loi EGalim (article 71) ouvre une expérimentation du contrôle vidéo dans les abattoirs, sur la base du volontariat. C'est moins fort qu'une interdiction.
+- [À vérifier] Décret d'application n° 2021-1647 du 14 décembre 2021 (non relu sur Légifrance ; absent de la page).
+- Point de vigilance : la page ne dit pas que cette loi découle de l'action de L214. Si L214 veut revendiquer un lien (campagne #StopCages, enquêtes Matines 2016-2018 de la base Notion), il faut une source.
 
 ## Page don — La prochaine page s'écrit avec vous
 

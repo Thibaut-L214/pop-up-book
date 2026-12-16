@@ -18,8 +18,9 @@ const forced = params.has('t') ? Number(params.get('t')) : null;   // ?t=0..1 po
 const forcedTurn = params.get('turn')?.match(/^(\w+):([\d.]+)$/);
 
 // Réglages d'une étape absents de steps.js : pose sans animation (still), part de la
-// section où l'animation finit (endAt), force du halo (bloom)
-const DEFAULTS = { still: 1, endAt: 0.75, bloom: 0.25 };
+// section où l'animation finit (endAt), force du halo (bloom). endAt 0.5 : sur une étape à
+// trois cartes, la scène est dépliée à la deuxième carte et le reste jusqu'au tourne-page.
+const DEFAULTS = { still: 1, endAt: 0.5, bloom: 0.25 };
 
 // Tourne-page sur petit écran ou machine modeste : à couper si la fluidité y tombe
 // sous ~30 images/s (mesure dans tasks/2026-12-16-tourne-page/decisions.md)

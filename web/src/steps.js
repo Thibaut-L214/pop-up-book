@@ -148,6 +148,7 @@ export const STEPS = {
   // ---------------------------------------------------------------- 3. Mobiliser : plein jour
   mobiliser: {
     focus: 'FocusCrowd',
+    endAt: 0.4,                    // quatre cartes : dépliée, comme ailleurs, à la deuxième
     tilt: 2.5,
     background: 0x2a2f38,
     setup({ scene, params }) {
