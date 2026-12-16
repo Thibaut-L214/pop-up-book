@@ -493,6 +493,16 @@ def book_materials():
         'edge': page_edge_material(),
         'cloth': cloth_material(),
         'table': table_material(),
+        # dos du premier feuillet (sous la couverture, puis dessus du livre presque fermé
+        # au raccord couverture → Enquêter) : papier de garde, kraft plus clair et plus lisse
+        # toile de la couverture rigide (reliure : build_binding)
+        'cover_cloth': paper_material("CoverCloth", (0.010, 0.020, 0.070), rough=0.93,
+                                      tone_var=0.18, fiber=0.7, bump=0.7, bump_dist=0.00012,
+                                      fiber_scale=1600, tone_scale=80, translucency=0.0,
+                                      sss=0.0, sheen=0.5),
+        'endpaper': paper_material("Endpaper", (0.42, 0.28, 0.15), rough=0.85, tone_var=0.12,
+                                   bump=0.5, bump_dist=0.0001, fiber_scale=1000, tone_scale=90,
+                                   flecks=0.2, translucency=0.04, sss=0.03),
     }
 
 
@@ -642,6 +652,91 @@ def build_talus(rng, name, y, base_h, amp, mat, rise, bow=0.004, valley=0.0,
     return pv
 
 
+# ------------------------------------------------------------------------ reliure
+#
+# Couverture rigide et dos toilé du livre fermé (étape 0). Enquêter, première double page,
+# les garde dans leur pose finale de la couverture (couverture ouverte à plat derrière la
+# pliure) : la dernière image de la couverture est son image 1.
+
+CLOSED = math.radians(100)        # moitié du fond rabattue à plat
+SPINE_Y = 0.004                   # arrière du livre (côté pliure)
+COVER_X = PAGE_W / 2 + 0.004
+COVER_Y0 = -PAGE_D - 0.006        # bord avant de la couverture (côté caméra)
+DEBOSS_INSET = 0.018              # cadre gaufré : retrait depuis le bord
+DEBOSS_W = 0.0026                 # largeur du sillon
+DEBOSS_D = 0.0005                 # profondeur
+
+OPEN_COVER = math.radians(-180)   # couverture ouverte, à plat derrière la pliure
+
+
+def world_bbox_max_z(ob):
+    deps = bpy.context.evaluated_depsgraph_get()
+    ev = ob.evaluated_get(deps)
+    return max((ev.matrix_world @ Vector(c)).z for c in ev.bound_box)
+
+
+def build_cover(mats, z_top):
+    """Couverture toilée posée sur le livre fermé, charnière le long du dos.
+    Construite en coordonnées locales du pivot (charnière = origine)."""
+    cp = group("CoverPivot", location=(0.0, SPINE_Y, z_top + COVER_T))   # charnière
+
+    y0, y1 = COVER_Y0 - SPINE_Y, 0.0        # local : la couverture s'étend vers -y
+    cover = box("FrontCover", -COVER_X, COVER_X, y0, y1, -COVER_T, 0.0, mats['cover_cloth'])
+    cover.data.materials.append(mats['endpaper'])
+    for p in cover.data.polygons:          # face intérieure (dessous) = papier de garde
+        if p.normal.z < -0.5:
+            p.material_index = 1
+    child(cover, cp, bake_size=2048, rough=0.93)
+
+    # Cadre gaufré : sillon creusé dans la toile (Boolean), il accroche la lumière rasante
+    bm = bmesh.new()
+    xo, yo0, yo1 = COVER_X - DEBOSS_INSET, y0 + DEBOSS_INSET, y1 - DEBOSS_INSET
+    xi, yi0, yi1 = xo - DEBOSS_W, yo0 + DEBOSS_W, yo1 - DEBOSS_W
+    for (ax0, ax1, ay0, ay1) in ((-xo, xo, yo0, yi0), (-xo, xo, yi1, yo1),
+                                 (-xo, -xi, yi0, yi1), (xi, xo, yi0, yi1)):
+        bmesh.ops.create_cube(bm, size=1.0, matrix=Matrix.Translation(((ax0 + ax1) / 2, (ay0 + ay1) / 2, 0.0))
+                              @ Matrix.Diagonal(((ax1 - ax0), (ay1 - ay0), 2 * DEBOSS_D, 1.0)))
+    bool_cut(cover, cutter_object("DebossCutter", bm, parent=cp)).use_self = True
+    bevel(cover, 0.0007, 3)
+
+    # repère pour le titre HTML : centre de la couverture
+    group("CoverCenter", parent=cp, location=(0.0, (y0 + y1) / 2, 0.0))
+    return cp
+
+
+def build_spine(mats, z_bottom, z_top):
+    """Dos arrondi qui ferme le livre côté pliure (toile)."""
+    zc, r = (z_top + z_bottom) / 2, (z_top - z_bottom) / 2
+    pts = [Vector((0.0, SPINE_Y + 0.45 * r * math.cos(a), zc + r * math.sin(a)))
+           for a in (math.radians(-90 + 180 * i / 16) for i in range(17))]
+    polys = [[Vector((-COVER_X, a.y, a.z)), Vector((COVER_X, a.y, a.z)),
+              Vector((COVER_X, b.y, b.z)), Vector((-COVER_X, b.y, b.z))]
+             for a, b in zip(pts[:-1], pts[1:])]
+    sp = mesh_from_polys("SpineCloth", polys, mats['cover_cloth'], normal_hint=(0, 1, 0))
+    solidify(sp, COVER_T * 0.8, -1)
+    tag(sp, bake_size=512, rough=0.93)
+
+
+def build_binding(mats, back, cover_back, tex_scale=None):
+    """Couverture et dos autour du livre fermé : mesure le dessus du livre la page du fond
+    rabattue (CLOSED), puis remet la charnière comme elle était. tex_scale : échelle de
+    cuisson propre à la reliure (bake_export). Retourne la charnière de la couverture
+    (fermée, sans clé)."""
+    rest = back.rotation_euler.x
+    back.rotation_euler.x = CLOSED
+    bpy.context.view_layer.update()
+    z_top = world_bbox_max_z(cover_back)
+    z_bottom = world_bbox_max_z(bpy.data.objects["Table"])
+    back.rotation_euler.x = rest
+    print(f"[info] livre fermé : dessus à z={z_top:.4f}, table à z={z_bottom:.4f}")
+    cover = build_cover(mats, z_top)
+    build_spine(mats, z_bottom, z_top + COVER_T)
+    if tex_scale is not None:
+        for name in ("FrontCover", "SpineCloth"):
+            bpy.data.objects[name]["tex_scale"] = tex_scale
+    return cover
+
+
 # ----------------------------------------------------------------------- animation
 
 def pivot(name, location, children):
@@ -676,12 +771,26 @@ def key(target, path, frames_values, index=None):
             target.keyframe_insert(path, index=index, frame=f)
 
 
+FOLDED_ANGLE = math.radians(-89)   # pièce couchée sur la page
+FOLDED_DEPTH = 0.06                # profondeur repliée (jamais 0 : piège d'export glTF)
+
+
 def pop_up(pv, f0, f1, depth_axis=None, end=0.0):
     """La pièce, couchée sur la page jusqu'à l'image f0, se relève autour de son pied jusqu'à
     l'image f1 (angle final end) ; depth_axis : sa profondeur se déplie avec elle (carton plié)."""
-    key(pv, 'rotation_euler', [(1, math.radians(-89)), (f0, math.radians(-89)), (f1, end)], 0)
+    key(pv, 'rotation_euler', [(1, FOLDED_ANGLE), (f0, FOLDED_ANGLE), (f1, end)], 0)
     if depth_axis is not None:
-        key(pv, 'scale', [(1, 0.06), (f0, 0.06), (f1, 1.0)], depth_axis)
+        key(pv, 'scale', [(1, FOLDED_DEPTH), (f0, FOLDED_DEPTH), (f1, 1.0)], depth_axis)
+
+
+def folded(pv, depth_axis=None):
+    """La pose de l'image 1 de pop_up, sans clé : la pièce reste couchée (livre fermé).
+    Marquée « folded » : bake_export la déplie le temps de la cuisson."""
+    pv.animation_data_clear()
+    pv.rotation_euler.x = FOLDED_ANGLE
+    if depth_axis is not None:
+        pv.scale[depth_axis] = FOLDED_DEPTH
+    pv["folded"] = True
 
 
 def back_page(children, opening=True):
@@ -690,8 +799,13 @@ def back_page(children, opening=True):
     _, _, _, center = back_frame()
     back = pivot("BackPagePivot", (0, center.y, center.z), children)
     if opening:
-        key(back, 'rotation_euler', [(1, BACK_START), (60, 0.0)], 0)
+        open_back(back)
     return back
+
+
+def open_back(back):
+    """La page du fond se relève de BACK_START à 0 entre les images 1 et 60."""
+    key(back, 'rotation_euler', [(1, BACK_START), (60, 0.0)], 0)
 
 
 # ----------------------------------------------------------------- lumière, caméra

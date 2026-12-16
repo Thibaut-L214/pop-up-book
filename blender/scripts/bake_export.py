@@ -26,8 +26,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from popup_common import abspath, use_metal_gpu  # noqa: E402
 
 # Tout mesh rendu est cuit. Propriétés personnalisées lues sur l'objet (posées par
-# les scripts build_*) : bake_size (px), rough (roughness), role ("glow" = émissif).
-# Sans bake_size, la taille vient de la plus grande dimension de l'objet.
+# les scripts build_*) : bake_size (px), rough (roughness), role ("glow" = émissif),
+# tex_scale (échelle propre à l'objet, prioritaire sur celle de la scène ; --tex-scale
+# l'emporte sur les deux). Sans bake_size, la taille vient de la plus grande dimension.
 SIZE_BY_DIM = ((0.15, 2048), (0.06, 1024), (0.02, 512), (0.0, 256))
 DROP = ("Table", "Spine")
 
@@ -133,8 +134,14 @@ def main():
     cache = os.path.join(abspath(args.cache), step)
     os.makedirs(cache, exist_ok=True)
 
-    # Pose de référence (dépliée) pour appliquer les Boolean au bon endroit
+    # Pose de référence (dépliée) pour appliquer les Boolean au bon endroit. Les pièces
+    # figées repliées (« folded », couverture) sont dépliées pour la cuisson : aplaties à
+    # 6 %, leurs textures procédurales seraient cuites écrasées ; repliées avant l'export.
     scene.frame_set(scene.frame_end)
+    folded = {o: o.scale.copy() for o in scene.objects if o.get("folded")}
+    for o in folded:
+        o.scale = (1.0, 1.0, 1.0)
+    bpy.context.view_layer.update()
 
     scene.render.engine = 'CYCLES'
     use_metal_gpu(scene)
@@ -159,13 +166,15 @@ def main():
         anchor.matrix_world = ob.matrix_world.copy()
         bpy.data.objects.remove(ob, do_unlink=True)
 
-    tex_scale = args.tex_scale or scene.get("tex_scale", 1.0)
+    scene_scale = scene.get("tex_scale", 1.0)
     for ob in todo:
         size = ob.get("bake_size") or next(px for d, px in SIZE_BY_DIM if max(ob.dimensions) >= d)
-        sz = max(128, int(size * tex_scale))
+        sz = max(128, int(size * (args.tex_scale or ob.get("tex_scale", scene_scale))))
         print(f"[bake] {ob.name} {sz}px", flush=True)
         imgs = bake(ob, sz, cache)
         export_material(ob, imgs, ob.get("rough", 0.9), ob.get("role"))
+    for o, scale in folded.items():
+        o.scale = scale
 
     out = abspath(args.out or f"web/assets/{step}.glb")
     os.makedirs(os.path.dirname(out), exist_ok=True)

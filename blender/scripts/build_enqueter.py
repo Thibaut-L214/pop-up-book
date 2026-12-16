@@ -189,16 +189,29 @@ def build_building(mats):
 # Image 1 = livre presque fermé, FRAME_END = pose du rendu de référence.
 
 
-def animate(back_parts, back_extra):
+def building_pivot():
+    """Charnière du bâtiment, au pied de la façade (sans clé)."""
+    O = bpy.data.objects
+    return pivot("BuildingPivot", (0, YF, 0),
+                 [O[n] for n in ("FrontWall", "BackWall", "SideL", "SideR", "Roof", "Door",
+                                 "InteriorWarm")])
+
+
+def animate(back, building, cover):
     O = bpy.data.objects
     # Page du fond : charnière au centre de la pliure (ouverte à 100°)
-    back_page(back_parts + back_extra + [O["SkyCutter"]])
+    open_back(back)
+
+    # La reliure de la couverture se relâche pendant que la page se relève : le dos
+    # s'aplatit contre la pliure, la couverture ouverte retombe à plat sur la table. Sinon
+    # le dos reste en bande sombre au pied de la page du fond, et le bord de la couverture
+    # dépasse à côté d'elle.
+    key(O["SpineCloth"], 'scale', [(1, 1.0), (40, 0.05)], 2)
+    table_top = world_bbox_max_z(O["Table"])
+    key(cover, 'location', [(1, cover.location.z), (40, table_top + 0.0001)], 2)
 
     # Bâtiment : se relève autour du pied de façade, profondeur qui se déplie
-    bld = pivot("BuildingPivot", (0, YF, 0),
-                [O[n] for n in ("FrontWall", "BackWall", "SideL", "SideR", "Roof", "Door",
-                                "InteriorWarm")])
-    pop_up(bld, 18, 72, depth_axis=1)
+    pop_up(building, 18, 72, depth_axis=1)
 
     # La porte s'entrouvre en dernier, la lumière s'allume avec elle
     key(O["Door"], 'rotation_euler', [(1, 0.0), (88, 0.0), (108, DOOR_OPEN)], 2)
@@ -207,13 +220,9 @@ def animate(back_parts, back_extra):
     key(backlight, 'energy', [(1, 0.0), (60, backlight.energy)])
 
 
-def main():
-    args = parse_args("enqueter")
-    scene = reset()
-    rng = random.Random(args.seed)
-
-    mats = book_materials()
-    mats.update({
+def enqueter_materials():
+    """Matières propres à l'étape (le livre : book_materials)."""
+    return {
         'card': paper_material("GreyCard", (0.36, 0.36, 0.35), rough=0.92, tone_var=0.14,
                                bump=0.9, bump_dist=0.00012, fiber_scale=800, tone_scale=140,
                                flecks=0.45, translucency=0.003, sss=0.0),
@@ -230,19 +239,45 @@ def main():
         'black2': paper_material("BlackPaper2", (0.030, 0.032, 0.036), rough=0.8, tone_var=0.2,
                                  bump=0.4, translucency=0.0, sss=0.0, sheen=0.3),
         'vellum': vellum_material(),
-    })
+    }
 
-    cutter, m_page = build_sky_cutter(args.seed)
+
+def build_spread(mats, seed):
+    """La double page d'Enquêter, sans animation, caméra ni éclairage de scène : reprise
+    telle quelle par la couverture (le livre fermé la contient), pour que la dernière image
+    de la couverture soit l'image 1 de cette étape.
+    Retourne (enfants de la page du fond, sujet, charnière du bâtiment, charnières des talus)."""
+    rng = random.Random(seed)
+    cutter, m_page = build_sky_cutter(seed)
     back_parts = build_book(mats, cutter)
+    # dos du feuillet : le papier de garde que la couverture montre en s'ouvrant
+    back_parts[2].data.materials[0] = mats['endpaper']
     back_extra = build_vellum_and_backlight(mats, m_page)
     focus = build_building(mats)
-    build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.016, amp=0.006, mat=mats['black2'],
-                rise=(30, 80), bow=0.003, valley=0.6)
-    build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.026, amp=0.010, mat=mats['black'],
-                rise=(40, 88), bow=0.005, valley=0.55)
+    talus = [
+        build_talus(rng, "TalusBack", TALUS_Y[0], base_h=0.016, amp=0.006, mat=mats['black2'],
+                    rise=(30, 80), bow=0.003, valley=0.6),
+        build_talus(rng, "TalusFront", TALUS_Y[1], base_h=0.026, amp=0.010, mat=mats['black'],
+                    rise=(40, 88), bow=0.005, valley=0.55),
+    ]
+    return back_parts + back_extra + [cutter], focus, building_pivot(), talus
+
+
+def main():
+    args = parse_args("enqueter")
+    scene = reset()
+    mats = book_materials()
+    mats.update(enqueter_materials())
+    back_children, focus, building, _ = build_spread(mats, args.seed)
+    back = back_page(back_children, opening=False)
+    # Reliure de la couverture, dans sa pose finale (couverture ouverte à plat derrière la
+    # pliure) : l'image 1 est la dernière image de la couverture. Cachée ensuite par la
+    # page du fond qui se relève. Textures cuites comme dans la couverture (tex_scale 0,5).
+    cover = build_binding(mats, back, back_children[2], tex_scale=0.5)
+    cover.rotation_euler.x = OPEN_COVER
     night_sky(scene)
     macro_camera(scene, focus, 52, 4.0, **NIGHT_CAMERA)
-    animate(back_parts, back_extra)
+    animate(back, building, cover)
     finish(scene, args)
 
 

@@ -26,6 +26,7 @@ renders/           sorties PNG (ignoré par git)
 web/               page three.js (index.html, src/, assets/)
 tools/             outils de dev (serveur sans cache)
 docs/              textes et sources à valider (textes-sources.md)
+tasks/             specs et décisions de chantier (tasks/<date>-<sujet>/)
 build/             fichiers intermédiaires (bake), ignoré par git
 ```
 
@@ -44,7 +45,7 @@ Images de repli de la page (`web/assets/<etape>_poster.webp`), tirées du meille
 | 5 Changer la loi | `build_legiferer.py` | `renders/legiferer_v1.png` | plein midi, hémicycle de quatre gradins, tribune, texte voté qui se déroule et se scelle, rayons |
 | Don | `build_don.py` | `renders/don_v4.png` | la lampe de la couverture rallumée, page blanche, prochaine pièce en pointillés (cochon), ciseaux #ff6028 (seule page autorisée), marque-pages |
 
-`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, couverture, pliure), papiers procéduraux, talus, charnières (`pivot`, `key`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60). Seule exception, la couverture : le livre fermé s'ouvre de l'image 25 à 95, et la page du fond se relève ensuite (raccord avec l'image 1 de l'étape 1).
+`blender/scripts/popup_common.py` regroupe ce qui est commun à toutes les étapes : pièces en repère local (`group`, `child`, `rrect`, `grid_rect`), livre (pages kraft, blocs, pliure), reliure (couverture rigide et dos : `build_binding`), papiers procéduraux, talus, charnières (`pivot`, `key`, `pop_up`, `folded`), réglages Cycles, finition film, `finish()`. Une nouvelle étape = un `build_<etape>.py` qui importe ce module, sur la même timeline (24 fps, 120 images, livre ouvert à l'image 60). Seule exception, la couverture : le livre fermé s'ouvre de l'image 25 à 95, et la page du fond se relève ensuite. Raccord exact avec l'image 1 de l'étape 1, où la page coupe de l'une à l'autre : le livre fermé contient la double page d'Enquêter (`build_enqueter.build_spread`, figée repliée par `folded`), et Enquêter garde la reliure dans la pose finale de la couverture, qui se relâche (dos aplati, couverture retombée sur la table) pendant que sa page se relève. Un changement de l'une de ces deux scènes se vérifie à la frontière (rendus image 120 de la couverture et image 1 d'Enquêter, puis la page).
 
 ## Commandes
 
@@ -72,12 +73,18 @@ Sans option, la sortie est `web/assets/<etape>.glb` et l'échelle des textures v
 
 Piège d'export : ne jamais animer une échelle jusqu'à 0 (l'exporteur glTF inverse la matrice du parent à l'image 1, les enfants partent à l'infini) ; descendre à 0,02.
 
-Cuit chaque mesh rendu : couleur + normal map (fibres). Propriétés personnalisées lues sur les objets : `bake_size` (sinon déduite de la taille), `rough`, `role` (`glow` = émissif réglé dans three.js). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_<etape>.py --no-render`, puis `bake_export.py`.
+Cuit chaque mesh rendu : couleur + normal map (fibres). Propriétés personnalisées lues sur les objets : `bake_size` (sinon déduite de la taille), `rough`, `role` (`glow` = émissif réglé dans three.js), `tex_scale` (prioritaire sur celle de la scène), `folded` (pièce figée repliée, dépliée le temps de la cuisson pour que ses textures ne soient pas écrasées). La lumière n'est pas cuite : les pièces bougent, three.js éclaire en temps réel. Après un changement de scène : `build_<etape>.py --no-render`, puis `bake_export.py`.
 
-Contrôle rapide, sans rendu (une dizaine de secondes) : chaque script d'étape construit sa scène dans un dossier temporaire, puis `tools/check_assets.py` vérifie que chaque section de la page a son GLB, sa caméra, ses animations, les objets nommés que lit `steps.js` et son image de repli :
+Contrôle rapide, sans rendu (une dizaine de secondes) : chaque script d'étape construit sa scène dans un dossier temporaire, puis `tools/check_assets.py` vérifie que chaque section de la page a son GLB, sa caméra, ses animations, les objets nommés que lit `steps.js` et le tourne-page, et son image de repli ; enfin les tests du calcul du tourne-page :
 
 ```bash
 sh tools/smoke.sh
+```
+
+Tests JS seuls (Node 24, sans dépendance) :
+
+```bash
+node --test 'web/test/*.test.js'
 ```
 
 Serveur local sans cache (port 8214, aussi déclaré dans `.claude/launch.json`) :
@@ -89,16 +96,17 @@ python3 tools/serve.py
 ## Page three.js (`web/`)
 
 - three.js 0.170 via importmap CDN, pas de build. L'importmap porte l'empreinte `integrity` de chaque module chargé : après un changement de version, la recalculer avec `tools/importmap-integrity.js` (à coller dans la console de la page), sinon le navigateur bloque les modules et la page retombe sur les images fixes.
-- Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran, avec un fondu aux bords de la section. GLB chargés à l'approche (IntersectionObserver). Mémoire GPU : seules l'étape active et ses deux voisines restent chargées (~170 Mo de textures par étape), et sur petit écran ou machine modeste (`lowPower`) les textures sont réduites de moitié au chargement ; sans cela, un défilement complet sature un mobile.
-- Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section. Options par étape dans `steps.js` (défauts dans `main.js`) : `tilt`, `bloom` (force du halo, à baisser sous une forte lumière blanche), `endAt`, `still`. La dernière section ne s'efface pas : la scène reste sous le bouton de don.
+- Une scène fixe partagée (`.stage`, un seul renderer) ; chaque `section.scrolly[data-step]` y dessine son étape quand elle couvre le milieu de l'écran. GLB chargés à l'approche (IntersectionObserver). Mémoire GPU : seules l'étape active et ses deux voisines restent chargées (~170 Mo de textures par étape), et sur petit écran ou machine modeste (`lowPower`) les textures sont réduites de moitié au chargement ; sans cela, un défilement complet sature un mobile.
+- Étape 0 (header) : le `<h1>` et la `<nav>` des étapes sont en HTML ; avec WebGL, `steps.js` les pose sur la couverture (`CoverCenter`) et sous les marque-pages (`TabAnchor0..4`) par projection, puis les efface à l'ouverture. `still: 0` garde le livre fermé si les animations sont réduites ; `endAt` règle où l'animation finit dans la section. Options par étape dans `steps.js` (défauts dans `main.js`) : `tilt`, `bloom` (force du halo, à baisser sous une forte lumière blanche), `endAt`, `still`.
 - Hauteur d'écran : `stage.clientHeight`, jamais `innerHeight`.
 - `src/steps.js` : une entrée par étape (sujet de la mise au point, force du tilt-shift, lumières recréées en JS, effets pilotés par le temps) ; GLB et image de repli suivent le nom de l'étape (`assets/<etape>.glb`, `assets/<etape>_poster.webp`). Les timings reprennent ceux du script Blender de l'étape.
 - `src/post.js` : GTAO (desktop seulement), tilt-shift centré sur le sujet, bloom, tone mapping AgX, puis contraste et saturation (équivalent du look AgX « Medium High Contrast » de Blender), split-tone, vignettage, grain. `BokehPass` écarté : il noircissait l'image.
+- Tourne-page entre deux étapes (toutes sauf à la sortie de la couverture, qui coupe franc) : sur une hauteur d'écran centrée sur la frontière, la page du fond de l'étape sortante bascule vers le lecteur et devient, au verso, la page du bas de l'étape entrante ; les deux scènes sont dessinées dans la même image (`ScenesPass`, `post.js`). Calcul pur dans `src/turn.js` (testé), application dans `main.js` : rotation autour de l'arête des pages (l'origine, pas la charnière `BackPagePivot`), plan de coupe par étape pour que chacune reste de son côté de la feuille. Une étape entrée par un tour reprend à l'image 60. Spec et décisions : `tasks/2026-12-16-tourne-page/`.
 - Scroll → `seek(t)` : chaque action reçoit son temps directement (`mixer.setTime` remet à zéro les actions `LoopOnce` terminées).
-- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `tilt`, `exposure` ; ceux des lumières de chaque étape sont les `num(params, '…')` de `steps.js`.
+- Paramètres d'URL de réglage : `?t=0..1` (fige l'animation pour les captures), `?turn=<etape-sortante>:<s>` (fige un tourne-page à la progression s ; `window.__popup.redraw()` redessine après un réglage en console), `tilt`, `exposure` ; ceux des lumières de chaque étape sont les `num(params, '…')` de `steps.js`.
 - Captures dans le panneau navigateur : faire défiler jusqu'à la section, puis masquer `.stage .poster` (l'image de repli) et les `.step`.
 - Sans WebGL ni JS, chaque section montre son image fixe (`.fallback`).
-- `prefers-reduced-motion` : chaque scène est affichée dépliée, sans animation.
+- `prefers-reduced-motion` : chaque scène est affichée dépliée, sans animation ni tourne-page (coupe franche).
 
 ## Boucle de vérification
 
