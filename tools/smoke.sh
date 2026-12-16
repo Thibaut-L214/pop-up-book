@@ -1,6 +1,7 @@
 #!/bin/sh
 # Vérification rapide, sans rendu : chaque build_<etape>.py construit sa scène (dans un
-# dossier temporaire, sans toucher blender/*.blend), puis le contrat GLB ↔ page est relu.
+# dossier temporaire, sans toucher blender/*.blend), puis le contrat GLB ↔ page est relu
+# et la page des sources comparée à index.html.
 # Échoue au premier script qui lève une exception.
 #
 #     sh tools/smoke.sh
@@ -22,4 +23,5 @@ for script in blender/scripts/build_*.py; do
   fi
 done
 python3 tools/check_assets.py
+python3 tools/build_sources.py --check
 node --test 'web/test/*.test.js'

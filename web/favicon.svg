@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- Le livre ouvert d'Enquêter, sous la lune : la page se déplie, le hangar et son silo
+       se dressent. Couleurs de la page (fond nuit, papier, carton) ; pas d'orange, réservé
+       au don. PNG et ICO tirés de ce fichier : voir CLAUDE.md. -->
+  <rect width="64" height="64" rx="14" fill="#070a12"/>
+  <path d="M15 5a9 9 0 1 0 10 12.5A7.5 7.5 0 0 1 15 5z" fill="#f4f1ea"/>
+  <path d="M3 41l29 8 29-8v6l-29 9-29-9z" fill="#f4f1ea"/>
+  <path d="M19 28.5V23h16v5.5L27 25z" fill="#6d7596"/>
+  <path d="M8 42.4V33l19-8.5L46 33v12.1L32 49z" fill="#8f97b8"/>
+  <path d="M20 45.7V36h10v11.4z" fill="#fce283"/>
+  <path d="M49 44.3V28h8v14.1zM49 28a4 4 0 0 1 8 0z" fill="#c9c4b8"/>
+</svg>

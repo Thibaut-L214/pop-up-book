@@ -91,6 +91,11 @@ def main():
         for missing in sorted(expected - nodes):
             errors.append(f"{name} : objet « {missing} » absent du GLB")
 
+    # Fichiers locaux que la page charge ou lie (feuille de style, favicons, sources.html…)
+    for ref in sorted(set(re.findall(r'(?:href|src)="([^"#:]+)"', html))):
+        if not os.path.exists(os.path.join(WEB, ref)):
+            errors.append(f"index.html : fichier « {ref} » absent")
+
     for e in errors:
         print("[écart]", e)
     print(f"[{'ko' if errors else 'ok'}] {len(sections)} étapes contrôlées")

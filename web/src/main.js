@@ -418,6 +418,10 @@ function start() {
       const box = s.el.getBoundingClientRect();
       if (box.top <= H / 2 && box.bottom > H / 2) return [s, box];
     }
+    // sous la dernière étape (pied de page, opaque) : elle reste affichée derrière
+    const last = sections[sections.length - 1];
+    const box = last.el.getBoundingClientRect();
+    if (box.bottom <= H / 2) return [last, box];
     return [null, null];
   }
 

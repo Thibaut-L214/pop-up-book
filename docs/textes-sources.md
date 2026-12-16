@@ -79,3 +79,16 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 - [Vérifié] Réduction d'impôt, page « Faire un don » de L214 (relue le 16/12/2026) : « 66 % du montant de votre don à L214 est déductible de votre impôt sur le revenu, dans la limite de 20% de vos revenus imposables ». https://www.l214.com/agir/faire-un-don/
 - [Vérifié] Service-public, fiche F426 (vérifiée le 15 avril 2026 par l'administration) : « La réduction d'impôt est de 66 % du montant des dons », « dans la limite de 20 % du revenu imposable ». https://www.service-public.gouv.fr/particuliers/vosdroits/F426
 - À compléter : la phrase sur l'indépendance financière. Je n'ai trouvé aucune source sur la répartition dons / autres ressources ; le rapport d'activité 2025 de L214 est le document à consulter.
+
+## Liens « En savoir plus » et pied de page
+
+Pages de L214 vérifiées (réponse 200 et titre) le 16/12/2026 :
+
+- Étape 1 : https://www.l214.com/enquetes/ (« Enquêtes de L214 »)
+- Étape 2 : https://www.l214.com/communications/espace-presse/ (« Espace Presse de L214 »)
+- Étape 3 : https://www.l214.com/agir/ (« Agir pour les animaux »)
+- Étape 4 : https://www.l214.com/agir/aupres-des-entreprises/ (« Agir auprès des entreprises »)
+- Étape 5 : https://politique.l214.com/ (« Agir politiquement pour les animaux »)
+- Pied de page : https://www.l214.com/qui-sommes-nous/mentions-legales-protection-des-donnees/ et https://www.l214.com/qui-sommes-nous/politique-de-confidentialite/. Ce sont les pages du site l214.com : si le livre est hébergé ailleurs, ses mentions (hébergeur notamment) sont à faire préciser par L214.
+- Crédits : « Conception et réalisation : [à compléter] » (noms à fournir par L214). Licence de FatFrank : à noter (voir `web/src/style.css`).
+- Pistes pour l'étape 5, non lues en détail : communiqué L214 du 9 décembre 2026 sur la révision de la législation européenne sur le bien-être animal (« l'abandon des poulets »), https://www.l214.com/communications/2026-12-09-revision-legislation-bien-etre-animal-commission-europeenne/
