@@ -54,20 +54,35 @@ vérifié par un saut de scroll à travers la zone, dans les deux sens).
 ## Mesure de fluidité (spec : couper le tour en `lowPower` sous ~30 i/s)
 
 Le panneau navigateur n'était affiché dans aucune fenêtre : le navigateur y bride les
-images (~2 i/s), une mesure en images/s ne valait rien. Mesuré à la place : le temps GPU
-d'une image, rendu synchronisé (`readPixels` d'un pixel), sur la même machine (Mac du
-poste de dev), étape Révéler, 16 décembre 2026.
+images (~2 i/s), une mesure en images/s ne valait rien. Une première mesure (relire un
+pixel du canevas affiché après chaque image) donnait 35 ms en desktop et 9 ms en mobile :
+elle était faussée, la relecture du canevas force le navigateur à synchroniser son
+affichage et coûte à elle seule ~25 ms. Les requêtes de temps GPU
+(`EXT_disjoint_timer_query_webgl2`) sont incohérentes sur ce Mac (ANGLE sur Metal).
 
-| Cas | Une scène | Tour, milieu (GTAO coupé) | Tour, fin (GTAO revient) |
-|---|---|---|---|
-| Préréglage mobile 375×812, dpr 2 (`lowPower`, sans GTAO) | 8,8 ms | 9,2 ms (max 12,7) | — |
-| Desktop 1030×1063, dpr 2 (GTAO) | 35,3 ms | 20,7 ms | 34,7 ms |
+Méthode retenue : le débit. 30 images complètes enchaînées sans attendre l'affichage,
+une seule synchronisation à la fin, temps moyen par image ; retirer une passe à la fois
+donne son coût. Mac du poste de dev, 16 décembre 2026, après passage du GTAO à
+demi-définition (voir plus bas) :
 
-Le tour ne coûte pas plus qu'une image ordinaire : `TURN_ON_LOW_POWER` reste à `true`.
-Limite : ce n'est pas un téléphone ; à revérifier sur un mobile réel.
+| Cas | Une scène | Tour (deux scènes, GTAO coupé) |
+|---|---|---|
+| Préréglage mobile 375×812, pixel ratio 1,5 (`lowPower`, sans GTAO) | 1,1 ms | 1,8 ms |
+| Desktop 1030×1048, pixel ratio 2 (GTAO) | 6,4 à 7,9 ms selon l'étape | 6,9 ms |
 
-Constat hors périmètre : en desktop, l'image ordinaire coûte déjà ~35 ms à dpr 2, surtout
-à cause du GTAO, soit moins de 30 i/s pendant le scroll sur cette machine.
+`TURN_ON_LOW_POWER` reste à `true`. Limite : ce n'est pas un téléphone ; à revérifier sur
+un mobile réel.
+
+## GTAO à demi-définition
+
+Avant : 12,4 ms par image sur Révéler en desktop (2060 × 2096 px), dont GTAO 7,6 ms
+(61 %), bloom 1,6, tilt-shift 1,1, mise à jour des ombres 0,3, scène 2. Le GTAO est
+maintenant calculé à demi-définition et agrandi au mélange (`post.js`) : 12,6 → 7,3 ms
+sur la même image. Écart avec la pleine définition, relu sur la sortie de la chaîne avant
+le grain : moyenne 0,03 à 0,1/255 selon l'étape ; quelques pixels (0,2 à 1,2 % au-delà de
+2/255) le long des pièces très fines, jusqu'à 51/255 sur les hampes des pancartes de
+Mobiliser, soit environ 1 px CSS. Autres pistes écartées : pixel ratio 1,5 (7 ms, mais
+toute l'image perd en netteté), bloom et tilt-shift (gains de 1 à 1,6 ms seulement).
 
 ## Coupe couverture → Enquêter
 
