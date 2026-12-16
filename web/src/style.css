@@ -94,7 +94,10 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 .cover-nav a:hover { background: rgba(7, 10, 18, 1); }
 .cover-hint { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
 
-.has-gl .cover-overlay { display: block; padding: 0; }
+/* Rogné : un titre ou un marque-page projeté hors de l'écran (couverture ouverte, position
+   d'avant un redimensionnement, recalculée seulement quand la couverture est affichée)
+   élargirait la page, et un mobile la dézoomerait */
+.has-gl .cover-overlay { display: block; padding: 0; overflow: clip; }
 .has-gl .cover-title {
   position: absolute;
   left: var(--x, 50%); top: var(--y, 42%);
