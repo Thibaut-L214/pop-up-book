@@ -19,7 +19,7 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 
 - Sous-titre proposé le 16/12/2026, à valider par L214 (ton, et « géant de la volaille » pour LDC). Il résume le fil rouge : enquête de l'Orne (étapes 1-2), engagement de LDC du 17 juillet 2025 (étape 4), sources ci-dessous.
 - Signature : logo L214 du design system (`lib-design-system`, `picto-logo-l214.tpl.php`), copié tel quel dans `web/assets/logo-l214.svg`, point orange compris (il fait partie du logo ; l'orange reste réservé au don ailleurs).
-- Menu : « Aller directement à une étape », noms des étapes au survol et au focus.
+- Menu : pastilles numérotées sous les marque-pages, noms des étapes au survol et au focus.
 
 ## 1. Enquêter — Entrer là où personne ne regarde
 
@@ -33,7 +33,7 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 
 ## 2. Révéler — Mettre les images sous les yeux de tous
 
-> Les images sont rendues publiques [à compléter : vérification, presse]. Ce qui était caché devient public, et impossible à ignorer.
+> Les images sont rendues publiques. Ce qui était caché devient public, et impossible à ignorer.
 
 - [À vérifier] Phrase d'origine de la maquette : « Les images sont vérifiées, puis publiées avec la presse. » Le processus de vérification est à décrire par L214.
 
@@ -70,9 +70,9 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 
 ## 5. Changer la loi — Faire entrer le changement dans la loi
 
-> L'engagement de LDC ne vaut que pour ses marques. Une loi s'applique dans tout le pays : ce qu'elle interdit l'est pour tous les élevages qu'elle vise. [à compléter : la prochaine étape demandée par L214 pour les poulets, avec sa source]
+> L'engagement de LDC ne vaut que pour ses marques. Une loi s'applique dans tout le pays : ce qu'elle interdit l'est pour tous les élevages qu'elle vise.
 
-- Aucune loi sur la densité ou les races de poulets de chair dans les sources lues : l'ECC est un engagement volontaire. La demande législative de L214 (France ou Union européenne) est à fournir par L214, avec sa source.
+- Aucune loi sur la densité ou les races de poulets de chair dans les sources lues : l'ECC est un engagement volontaire. La demande législative de L214 (France ou Union européenne) n'est pas citée : le placeholder a été retiré le 16/12/2026 ; à ajouter, avec sa source, si L214 la fournit.
 
 **Exemple :** C'est déjà arrivé pour les poules pondeuses : la loi EGalim du 30 octobre 2018 (article 68) interdit la mise en production de tout bâtiment nouveau ou réaménagé d'élevage de poules pondeuses en cages.
 
@@ -82,12 +82,12 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 
 ## Page don — La prochaine page s'écrit avec vous
 
-> Chaque étape de ce livre est rendue possible par les dons. [Phrase sur l'indépendance financière de L214, à valider]
+> Chaque étape de ce livre est rendue possible par les dons.
 
 - Bouton : https://don.l214.com/?utm_source=pop-up-book (lien demandé le 16/12/2026 ; utm_source=pop-up-book identifie les dons venus du livre).
 - [Vérifié] Réduction d'impôt, page « Faire un don » de L214 (relue le 16/12/2026) : « 66 % du montant de votre don à L214 est déductible de votre impôt sur le revenu, dans la limite de 20% de vos revenus imposables ». https://www.l214.com/agir/faire-un-don/
 - [Vérifié] Service-public, fiche F426 (vérifiée le 15 avril 2026 par l'administration) : « La réduction d'impôt est de 66 % du montant des dons », « dans la limite de 20 % du revenu imposable ». https://www.service-public.gouv.fr/particuliers/vosdroits/F426
-- À compléter : la phrase sur l'indépendance financière. Je n'ai trouvé aucune source sur la répartition dons / autres ressources ; le rapport d'activité 2025 de L214 est le document à consulter.
+- Phrase sur l'indépendance financière : retirée le 16/12/2026 (aucune source trouvée sur la répartition dons / autres ressources ; le rapport d'activité 2025 de L214 serait le document à consulter si elle revient).
 
 ## Liens « En savoir plus » et pied de page
 
@@ -99,5 +99,5 @@ Pages de L214 vérifiées (réponse 200 et titre) le 16/12/2026 :
 - Étape 4 : https://www.l214.com/agir/aupres-des-entreprises/ (« Agir auprès des entreprises »)
 - Étape 5 : https://politique.l214.com/ (« Agir politiquement pour les animaux »)
 - Pied de page : https://www.l214.com/qui-sommes-nous/mentions-legales-protection-des-donnees/ et https://www.l214.com/qui-sommes-nous/politique-de-confidentialite/. Ce sont les pages du site l214.com : si le livre est hébergé ailleurs, ses mentions (hébergeur notamment) sont à faire préciser par L214.
-- Crédits : « Conception et réalisation : [à compléter] » (noms à fournir par L214). Licence de FatFrank : à noter (voir `web/src/style.css`).
+- Crédits : retirés du pied de page le 16/12/2026. Licence de FatFrank : toujours à noter (voir `web/src/style.css`).
 - Pistes pour l'étape 5, non lues en détail : communiqué L214 du 9 décembre 2026 sur la révision de la législation européenne sur le bien-être animal (« l'abandon des poulets »), https://www.l214.com/communications/2026-12-09-revision-legislation-bien-etre-animal-commission-europeenne/

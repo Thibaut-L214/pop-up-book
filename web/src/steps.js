@@ -47,7 +47,6 @@ export const STEPS = {
       const center = root.getObjectByName('CoverCenter');
       const tabs = items.map((_, i) => root.getObjectByName(`TabAnchor${i}`));
       const nav = overlay.querySelector('.cover-nav');
-      const navLabel = overlay.querySelector('.cover-nav-label');
       const v = new THREE.Vector3(), v2 = new THREE.Vector3();
       // Largeur de la couverture à l'écran : écart des marque-pages extrêmes (x = ±0,112 m,
       // build_couverture.py) rapporté à la couverture (0,308 m)
@@ -102,7 +101,6 @@ export const STEPS = {
         overlay.style.setProperty('--cover-w', `${coverWidth(w)}px`);
         place(title, center, w, h);
         items.forEach((li, i) => place(li, tabs[i], w, h));
-        place(navLabel, tabs[2], w, h);
         fade(title, 1 - smoothstep(f(22), f(42), t));
         // le menu reste tant que les marque-pages sont là (ils rentrent dans le livre à 80)
         fade(nav, 1 - smoothstep(f(40), f(56), t), true);

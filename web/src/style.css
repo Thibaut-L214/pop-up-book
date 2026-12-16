@@ -88,7 +88,7 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   --img-h: min(177.78vw, 100svh);
 }
 /* point posé sur un repère : projection 3D, sinon position dans le rendu de référence */
-.cover-title, .cover-nav li, .cover-nav-label {
+.cover-title, .cover-nav li {
   position: absolute;
   left: var(--x, calc(50% + (var(--u) - 0.5) * var(--img-w)));
   top: var(--y, calc(50% + (var(--v) - 0.5) * var(--img-h)));
@@ -113,14 +113,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 }
 .cover-sign { margin: 0.8rem 0 0; }
 .cover-sign img { display: inline-block; vertical-align: top; }
-.cover-nav-label {
-  margin: 0;
-  transform: translate(-50%, 4.2rem);     /* sous les pastilles */
-  white-space: nowrap;
-  font-size: 0.875rem;
-  color: var(--ink-soft);
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
-}
 .cover-nav ol { list-style: none; margin: 0; padding: 0; }
 .cover-nav li { transform: translate(-50%, 0.6rem); }     /* sous la pointe du marque-page */
 .cover-nav a {
@@ -354,8 +346,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   color: var(--ink);
   text-underline-offset: 0.15em;
 }
-.credits h2 { font-size: 1.25rem; color: var(--ink); }
-.credits p { margin: 0 0 0.5rem; max-width: 36rem; }
 
 /* Page des sources (sources.html, générée par tools/build_sources.py) */
 .doc main {
@@ -376,6 +366,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 @media (min-width: 900px) {
   .steps { padding: 0 4vw; }
   .step { justify-content: center; padding-bottom: 0; }
-  .site-footer { grid-template-columns: 1fr 1fr; padding-inline: 4vw; }
+  .site-footer { padding-inline: 4vw; }
 }
 

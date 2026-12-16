@@ -113,7 +113,7 @@ python3 tools/serve.py
 - Mesure de performance : le débit (une trentaine d'appels à `window.__popup.post.render` enchaînés, une seule relecture de pixel à la fin, temps moyen par image), puis le même en retirant une passe pour son coût. Ne jamais relire le canevas après chaque image (synchronisation de l'affichage, ~25 ms de faux coût) ; les requêtes de temps GPU sont incohérentes sur Mac. Repère (Mac de dev, desktop dpr 2) : 6,4 à 7,9 ms par image. Détail : `tasks/2026-12-16-tourne-page/decisions.md`.
 - Captures dans le panneau navigateur : faire défiler jusqu'à la section, puis masquer `.stage .poster` (l'image de repli) et les `.step`.
 - Sans WebGL ni JS, chaque section montre son image fixe (`.fallback`).
-- Chaque étape finit par un lien « En savoir plus » vers une page de L214 ; pied de page opaque (sources, retour au début, mentions légales et confidentialité de L214, crédits).
+- Chaque étape finit par un lien « En savoir plus » vers une page de L214 ; pied de page opaque (sources, retour au début, mentions légales et confidentialité de L214).
 - `web/sources.html` est générée depuis les exemples et liens `.source` de `index.html` : après un changement d'exemple, `python3 tools/build_sources.py` (`smoke.sh` vérifie qu'elle est à jour).
 - `prefers-reduced-motion` : chaque scène est affichée dépliée, sans animation ni tourne-page (coupe franche).
 
