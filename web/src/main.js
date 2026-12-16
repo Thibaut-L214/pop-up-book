@@ -143,9 +143,13 @@ function start() {
       const actions = gltf.animations.map((clip) => { const a = mixer.clipAction(clip); a.play(); return a; });
       const seek = (t) => { for (const a of actions) a.time = Math.min(t, a.getClip().duration); mixer.update(0); };
 
-      const update = sec.step.setup({ scene, root: gltf.scene, params, camera }) ?? (() => {});
+      // setup rend update(t), ou { update, live } : live(dt, t, paused) anime en continu
+      // une fois l'étape dépliée (la gambade du don)
+      const out = sec.step.setup({ scene, root: gltf.scene, params, camera }) ?? (() => {});
+      const update = typeof out === 'function' ? out : out.update;
+      const live = typeof out === 'function' ? null : out.live ?? null;
       const view = {
-        scene, camera, seek, update,
+        scene, camera, seek, update, live,
         root: gltf.scene,
         table,
         clip,
@@ -185,19 +189,27 @@ function start() {
       times.push(t);
       angles.push(Math.abs(a));
     }
+    // Poses de repos de la caméra et du sujet : à l'ouverture de la page du fond pour
+    // l'étape qui arrive par un tour, à la fin pour celle qui part (la caméra du don bouge)
+    const curve = backCurve(times, angles);
+    seek(curve.tOpen);
+    root.updateMatrixWorld(true);
+    const camIn = { pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) };
+    const focusIn = focus.getWorldPosition(new THREE.Vector3());
     seek(T_END);
     root.updateMatrixWorld(true);
     const byName = (n) => root.getObjectByName(n);
     return {
       back,
       sign: sign || 1,
-      curve: backCurve(times, angles),
+      curve,
       hinge: back.position.clone(),          // centre de la pliure, repère de la racine
       hideOut: ['BlockBack', 'CoverBack'].map(byName).filter(Boolean),
       hideIn: ['BlockBottom', 'CoverBottom'].map(byName).filter(Boolean),
-      camPos: camera.getWorldPosition(new THREE.Vector3()),
-      camQuat: camera.getWorldQuaternion(new THREE.Quaternion()),
-      focusRest: focus.getWorldPosition(new THREE.Vector3()),
+      camIn,
+      camOut: { pos: camera.getWorldPosition(new THREE.Vector3()), quat: camera.getWorldQuaternion(new THREE.Quaternion()) },
+      focusIn,
+      focusOut: focus.getWorldPosition(new THREE.Vector3()),
     };
   }
 
@@ -383,13 +395,32 @@ function start() {
 
   // Caméra du tour : de la pose de repos de la sortante à celle de l'entrante
   function poseTurnCamera(a, b, mix) {
-    turnCam.position.lerpVectors(a.camPos, b.camPos, mix);
-    turnCam.quaternion.slerpQuaternions(a.camQuat, b.camQuat, mix);
+    turnCam.position.lerpVectors(a.camOut.pos, b.camIn.pos, mix);
+    turnCam.quaternion.slerpQuaternions(a.camOut.quat, b.camIn.quat, mix);
     turnCam.fov = THREE.MathUtils.lerp(a.camera.fov, b.camera.fov, mix);
     turnCam.aspect = W / H;
     turnCam.updateProjectionMatrix();
     turnCam.updateMatrixWorld();
   }
+
+  // ---------------------------------------------------------------- animation continue
+  // Bouton pause (RGAA 13.8 : un mouvement automatique de plus de 5 s doit pouvoir être
+  // arrêté). Visible seulement pendant que l'animation continue peut tourner.
+  const motionToggle = document.querySelector('.motion-toggle');
+  let livePaused = false;
+  let liveShown = false;
+  function setLive(on) {
+    if (!motionToggle || on === liveShown) return;
+    liveShown = on;
+    motionToggle.hidden = !on;
+  }
+  motionToggle?.addEventListener('click', () => {
+    livePaused = !livePaused;
+    const label = livePaused ? "Relancer l'animation" : "Mettre l'animation en pause";
+    motionToggle.querySelector('.sr-only').textContent = label;
+    motionToggle.title = label;
+    motionToggle.classList.toggle('is-paused', livePaused);
+  });
 
   // ---------------------------------------------------------------- scroll
   const focusPos = new THREE.Vector3();
@@ -446,6 +477,9 @@ function start() {
   function drawTurn(turn, dt) {
     const out = turn.a.view, inc = turn.b.view;
     turned = turn;
+    setLive(false);
+    out.live?.reset();
+    inc.live?.reset();
     const st = turnState(turn.s, out.curve, inc.curve, T_END);
     // la sortie du tour reprend chaque étape à son temps
     turn.a.time = st.tOut;
@@ -465,8 +499,8 @@ function start() {
     if (drawn) { post.grain(dt); return; }
     drawn = true;
     const lerp = THREE.MathUtils.lerp;
-    const yOut = focusPos.copy(out.focusRest).project(turnCam).y;
-    const yIn = focusPos.copy(inc.focusRest).project(turnCam).y;
+    const yOut = focusPos.copy(out.focusOut).project(turnCam).y;
+    const yIn = focusPos.copy(inc.focusIn).project(turnCam).y;
     post.render(dt, (lerp(yOut, yIn, st.mix) + 1) / 2, {
       // feuille encore debout : l'entrante, cachée derrière, n'est pas dessinée (son verso
       // boucherait les découpes de la page du fond, comme la lune d'Enquêter)
@@ -499,13 +533,13 @@ function start() {
 
     // ---- une seule étape : la section qui couvre le milieu de l'écran
     if (!turn) show(sec);
-    if (!sec) { stage.style.opacity = 0; return; }
+    if (!sec) { stage.style.opacity = 0; setLive(false); return; }
     stage.style.opacity = 1;
-    if (lost) return;
+    if (lost) { setLive(false); return; }
 
     const v = sec.view;
     stage.classList.toggle('is-ready', !!v);
-    if (!v) { load(sec); return; }
+    if (!v) { setLive(false); load(sec); return; }
 
     // p : 0 quand la section touche le haut de l'écran, 1 quand sa fin y arrive.
     // Une étape entrée par un tourne-page reprend à l'ouverture de sa page du fond (image 60).
@@ -526,6 +560,14 @@ function start() {
       v.scene.updateMatrixWorld();
       v.update(t, W, H);
     }
+
+    // Animation continue de l'étape dépliée (gambade du don) : ni figée (?t=), ni en
+    // mouvement réduit ; le bouton pause n'existe que pendant qu'elle peut tourner
+    if (v.live && forced === null && !reducedMotion) {
+      const { moved, running } = v.live(dt, t, livePaused);
+      setLive(running);
+      if (moved) drawn = false;
+    } else setLive(false);
 
     if (drawn) { post.grain(dt); return; }      // image fixe : seul le grain bouge
     drawn = true;

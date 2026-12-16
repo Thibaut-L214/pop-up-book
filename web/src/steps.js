@@ -195,17 +195,20 @@ export const STEPS = {
   don: {
     focus: 'FocusPage',
     tilt: 2,
-    endAt: 0.6,                    // le tracé est fini avant la carte du don
+    endAt: 0.7,                    // le cochon se pose avant la carte du don
     bloom: 0.06,                   // la feuille blanche sous la lampe ne doit pas baver sur le tracé
     background: 0x020306,
-    setup({ scene, params }) {
-      // La lampe de bureau de la couverture, rallumée ; nuit froide autour
-      const lamp = deskLamp(scene, { angle: 19, penumbra: 1.0, pos: [-0.42, -0.40, 0.36], target: b2t(0.0, 0.0, 0.11) });
+    setup({ scene, root, params }) {
+      // La lampe de bureau de la couverture, rallumée, entre la feuille et la prairie ;
+      // nuit froide autour
+      const lamp = deskLamp(scene, { angle: 21, penumbra: 1.0, pos: [-0.42, -0.40, 0.36], target: b2t(0.0, -0.03, 0.08) });
       lamp.intensity = num(params, 'lamp', 4.5);
       const fill = new THREE.DirectionalLight(0x5c80f2, num(params, 'fill', 0.4));
       aim(fill, [0.30, -0.22, 0.30], b2t(0, -0.05, 0.05));
       scene.add(fill, fill.target,
         new THREE.HemisphereLight(0x3550a0, 0x140c06, num(params, 'hemi', 0.25)));
+      // Une fois posé dans l'herbe (fin de l'animation), le cochon gambade seul
+      return { update: () => {}, live: gambol(root.getObjectByName('PigHop')) };
     },
   },
 };
@@ -269,6 +272,96 @@ function deskLamp(scene, { angle, penumbra, pos, target }) {
   castShadow(lamp, { near: 0.2, radius: 4 });
   scene.add(lamp, lamp.target);
   return lamp;
+}
+
+// ---------------------------------------------------------------- gambade (page don)
+
+// Le cochon de papier, posé dans l'herbe, gambade seul : quelques bonds, demi-tour (la
+// feuille passe par la tranche), bonds dans l'autre sens, une pause le nez dans l'herbe.
+// Aucune clé dans le GLB : PigHop est un groupe vide sous la pièce animée, au milieu de
+// ses pattes. Mouvement exprimé dans le repère monde (x : le long de la page, y : haut).
+const HOP = { len: 0.012, dur: 0.36, height: 0.010, pitch: 9 };   // ±2,4 cm : reste dans le cadre d'un téléphone
+const TURN = 0.55;                 // durée d'un demi-tour (s)
+const GAMBOL = (() => {
+  const segs = [];
+  let x = 0, yaw = 0;
+  const rest = (dur, nod = false) => segs.push({ kind: 'rest', dur, x, yaw, nod });
+  const hops = (n, dir) => {
+    segs.push({ kind: 'hops', dur: n * HOP.dur, n, x0: x, x1: x + dir * n * HOP.len, yaw });
+    x += dir * n * HOP.len;
+  };
+  const turn = () => { segs.push({ kind: 'turn', dur: TURN, x, yaw0: yaw, yaw1: yaw + Math.PI }); yaw += Math.PI; };
+  rest(1.6, true); hops(2, 1); rest(0.7); turn(); rest(0.4);
+  hops(4, -1); rest(1.2, true); turn(); rest(0.4); hops(2, 1);
+  let at = 0;
+  for (const sg of segs) { sg.t0 = at; at += sg.dur; }
+  return { segs, period: at };
+})();
+
+// Pose de la gambade au temps c (s) : décalage x, hauteur y, lacet, tangage (rad)
+function gambolPose(c) {
+  const { segs, period } = GAMBOL;
+  const tc = c % period;
+  const sg = segs.find((g) => tc < g.t0 + g.dur) ?? segs[segs.length - 1];
+  const u = Math.min(1, (tc - sg.t0) / sg.dur);
+  const deg = THREE.MathUtils.degToRad;
+  if (sg.kind === 'hops') {
+    const k = Math.min(sg.n - 1, Math.floor(u * sg.n)), phi = u * sg.n - k;
+    return {
+      x: THREE.MathUtils.lerp(sg.x0, sg.x1, (k + smoothstep(0, 1, phi)) / sg.n),
+      y: HOP.height * Math.sin(Math.PI * phi),
+      yaw: sg.yaw,
+      pitch: deg(HOP.pitch) * Math.cos(Math.PI * phi) * Math.sin(Math.PI * phi) * 2,
+    };
+  }
+  if (sg.kind === 'turn') {
+    return { x: sg.x, y: 0.005 * Math.sin(Math.PI * u), yaw: THREE.MathUtils.lerp(sg.yaw0, sg.yaw1, smoothstep(0, 1, u)), pitch: 0 };
+  }
+  // repos ; « nod » : le nez plonge dans l'herbe au milieu de la pause
+  const nod = sg.nod ? -deg(10) * Math.sin(Math.PI * smoothstep(0.25, 0.75, u)) : 0;
+  return { x: sg.x, y: 0, yaw: sg.yaw, pitch: nod };
+}
+
+// live(dt, t, paused) : appelé à chaque image pour l'étape affichée. Tourne quand
+// l'animation au scroll est finie ; en remontant, le cochon revient vite à sa place.
+// Rend { moved } (redessiner) et { running } (la gambade peut tourner : bouton pause).
+function gambol(hop) {
+  const parentQ = new THREE.Quaternion(), inv = new THREE.Quaternion(), qw = new THREE.Quaternion();
+  const qYaw = new THREE.Quaternion(), qPitch = new THREE.Quaternion();
+  const UP = new THREE.Vector3(0, 1, 0), FACE = new THREE.Vector3(0, 0, 1);
+  const off = new THREE.Vector3();
+  let clock = 0, amount = 0, last = '';
+
+  function apply(p, a) {
+    hop.parent.getWorldQuaternion(parentQ);
+    inv.copy(parentQ).invert();
+    // pas de demi-tour « à moitié » pendant le retour : le lacet suit le reste en 0/π
+    qYaw.setFromAxisAngle(UP, p.yaw * (a < 1 ? Math.round(a) : 1));
+    qPitch.setFromAxisAngle(FACE, p.pitch * a);
+    qw.multiplyQuaternions(qYaw, qPitch);
+    hop.quaternion.copy(inv).multiply(qw).multiply(parentQ);
+    hop.position.copy(off.set(p.x * a, p.y * a, 0).applyQuaternion(inv));
+    hop.updateMatrixWorld(true);
+  }
+
+  const live = (dt, t, paused) => {
+    const running = t >= T_END - 1e-3;
+    if (running && paused) return { moved: false, running };
+    if (running) { clock += dt; amount = Math.min(1, amount + dt * 4); }
+    else {
+      if (amount === 0) { clock = 0; return { moved: false, running }; }
+      amount = Math.max(0, amount - dt * 5);
+    }
+    const p = gambolPose(clock);
+    const key = [p.x, p.y, p.yaw, p.pitch, amount].map((v) => v.toFixed(5)).join();
+    if (key === last) return { moved: false, running };
+    last = key;
+    apply(p, amount);
+    return { moved: true, running };
+  };
+  // Remise à la pose de repos sans transition (tourne-page)
+  live.reset = () => { clock = 0; amount = 0; last = ''; hop.position.set(0, 0, 0); hop.quaternion.identity(); };
+  return live;
 }
 
 // Pièce rétroéclairée (calque, écran) : bake_export la sort déjà avec emissiveMap = map
