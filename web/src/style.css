@@ -63,21 +63,46 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap;
 }
 
-/* Étape 0 : la couverture. Le titre et le menu sont en HTML ; avec WebGL, le script les
-   pose sur la couverture et sur les marque-pages 3D (variables --x / --y). */
+/* Étape 0 : la couverture. Le titre et le menu sont en HTML, posés sur la couverture et
+   sous les marque-pages. Avant la 3D (et sans elle), ils prennent les positions de ces
+   repères dans le rendu de référence (--u, --v : fractions de l'image 9:16, calculées dans
+   Blender à l'image 1, voir build_couverture.py) ; avec WebGL, steps.js les remplace par la
+   projection exacte (--x, --y), au même endroit. L'image fixe est cadrée comme la 3D
+   (contain : toute la largeur sur un écran étroit, toute la hauteur sur un écran large),
+   pour que rien ne saute à la bascule. */
 /* 2 écrans : une ouverture plus longue laissait des plans vides entre le livre fermé et
    l'étape 1 */
 .cover { height: 200svh; }
+.cover .fallback img { object-fit: contain; background: #020306; }
+/* Rogné : un titre ou un marque-page projeté hors de l'écran (couverture ouverte, position
+   d'avant un redimensionnement, recalculée seulement quand la couverture est affichée)
+   élargirait la page, et un mobile la dézoomerait */
 .cover-overlay {
   position: sticky; top: 0;
   height: 100svh;
   margin-top: -100svh;
-  display: flex; flex-direction: column; align-items: center; justify-content: center;
-  gap: 2rem;
-  padding: 2rem 1.25rem;
+  overflow: clip;
   text-align: center;
+  /* image de référence 9:16 à l'écran, cadrée en contain */
+  --img-w: min(100vw, 56.25svh);
+  --img-h: min(177.78vw, 100svh);
 }
-.cover-title h1 { margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85); }
+/* point posé sur un repère : projection 3D, sinon position dans le rendu de référence */
+.cover-title, .cover-nav li, .cover-nav-label {
+  position: absolute;
+  left: var(--x, calc(50% + (var(--u) - 0.5) * var(--img-w)));
+  top: var(--y, calc(50% + (var(--v) - 0.5) * var(--img-h)));
+}
+.cover-title {
+  transform: translate(-50%, -50%);
+  /* --cover-w : largeur de la couverture à l'écran (steps.js ; sinon 97,9 % de l'image) */
+  width: min(90vw, calc(var(--cover-w, var(--img-w) * 0.979) * 0.88));
+}
+.cover-title h1 {
+  margin: 0;
+  font-size: clamp(1.6rem, calc(var(--cover-w, var(--img-w) * 0.979) * 0.105), 4.5rem);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
+}
 .cover-title .kicker { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
 .cover-sub {
   margin: 0.6rem auto 0;
@@ -89,16 +114,17 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 .cover-sign { margin: 0.8rem 0 0; }
 .cover-sign img { display: inline-block; vertical-align: top; }
 .cover-nav-label {
-  margin: 0 0 0.6rem;
+  margin: 0;
+  transform: translate(-50%, 4.2rem);     /* sous les pastilles */
+  white-space: nowrap;
   font-size: 0.875rem;
   color: var(--ink-soft);
   text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
 }
-.cover-nav ol {
-  list-style: none; margin: 0; padding: 0;
-  display: flex; gap: 0.75rem;
-}
+.cover-nav ol { list-style: none; margin: 0; padding: 0; }
+.cover-nav li { transform: translate(-50%, 0.6rem); }     /* sous la pointe du marque-page */
 .cover-nav a {
+  position: relative;
   display: flex; align-items: center; justify-content: center;
   width: 44px; height: 44px;              /* cible tactile */
   border: 3px solid var(--tab);
@@ -108,7 +134,6 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   font-weight: 700;
   text-decoration: none;
 }
-.cover-nav a { position: relative; }
 .cover-nav a:hover { background: rgba(7, 10, 18, 1); }
 /* Nom de l'étape : lu avec le numéro par les lecteurs d'écran, affiché au survol et au focus */
 .tab-label {
@@ -123,34 +148,35 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   border-radius: 4px;
   font-size: 0.875rem; font-weight: 400;
 }
-.cover-hint { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
 
-/* Rogné : un titre ou un marque-page projeté hors de l'écran (couverture ouverte, position
-   d'avant un redimensionnement, recalculée seulement quand la couverture est affichée)
-   élargirait la page, et un mobile la dézoomerait */
-.has-gl .cover-overlay { display: block; padding: 0; overflow: clip; }
-.has-gl .cover-title {
-  position: absolute;
-  left: var(--x, 50%); top: var(--y, 42%);
-  transform: translate(-50%, -50%);
-  /* --cover-w : largeur de la couverture à l'écran (steps.js) ; le titre y tient */
-  width: min(90vw, calc(var(--cover-w, 28rem) * 0.88));
+/* Invitation à défiler : texte selon le pointeur (doigt ou souris/clavier), chevron qui
+   rebondit trois fois (immobile en mouvement réduit) */
+.cover-hint {
+  position: absolute; left: 0; right: 0; bottom: calc(5svh + env(safe-area-inset-bottom));
+  margin: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+  color: var(--ink);
+  font-size: 1rem;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
 }
-.has-gl .cover-title h1 { font-size: clamp(1.6rem, calc(var(--cover-w, 28rem) * 0.105), 4.5rem); }
-.has-gl .cover-nav-label {
-  position: absolute; margin: 0;
-  left: var(--x, 50%); top: var(--y, 66%);
-  transform: translate(-50%, 4.2rem);     /* sous les pastilles */
-  white-space: nowrap;
+.cover-hint::after {
+  content: "" / "";
+  width: 12px; height: 12px;
+  border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  animation: hint-bounce 1.6s ease-in-out 3;   /* 4,8 s : sous les 5 s du RGAA 13.8 */
 }
-.has-gl .cover-nav li {
-  position: absolute;
-  left: var(--x, calc(50% + (var(--i) - 2) * 3.5rem));
-  top: var(--y, 66%);
-  transform: translate(-50%, 0.6rem);     /* sous la pointe du marque-page */
+@keyframes hint-bounce {
+  0%, 100% { translate: 0 0; opacity: 0.6; }
+  50% { translate: 0 6px; opacity: 1; }
 }
-.has-gl .cover-hint {
-  position: absolute; left: 0; right: 0; bottom: 6svh;
+.hint-mouse { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .hint-touch { display: none; }
+  .hint-mouse { display: inline; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cover-hint::after { animation: none; }
 }
 
 /* Scrollytelling : une scène fixe partagée (WebGL), les cartes défilent par-dessus.
@@ -167,6 +193,21 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   object-fit: cover;
   display: block;
 }
+/* Image de repli de la scène 3D : même cadrage que la 3D (main.js resizeView), sur la
+   couleur de fond de l'étape (posée par main.js) */
+.stage .poster {
+  object-fit: contain;
+  /* bords fondus dans le fond (bandes de part et d'autre sur un écran plus large que
+     9:16, au-dessus et au-dessous sur un écran plus étroit) */
+  mask-image: linear-gradient(to bottom, transparent, #000 6%, #000 94%, transparent);
+}
+@media (min-aspect-ratio: 9/16) {
+  .stage .poster {
+    mask-image: linear-gradient(to right, transparent calc(50% - 28.125svh), #000 calc(50% - 24svh),
+      #000 calc(50% + 24svh), transparent calc(50% + 28.125svh));
+  }
+}
+
 .gl { opacity: 0; }
 .stage.is-ready .gl { opacity: 1; }
 

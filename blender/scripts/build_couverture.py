@@ -115,6 +115,21 @@ def animate(back, cover, cam, focus, lamp, fill, moon, world_strength):
     key(world_strength, 'default_value', [(1, 0.35), (60, 0.35), (115, 1.0)])
 
 
+def report_anchors(scene, cam):
+    """Positions des repères du titre et des marque-pages dans le rendu de référence
+    (image 1), en fractions de l'image : les --u / --v de web/index.html, qui placent le
+    titre et le menu avant que la 3D soit prête. À recopier si la caméra de départ change."""
+    from bpy_extras.object_utils import world_to_camera_view
+    r = scene.render
+    size = (r.resolution_x, r.resolution_y)
+    r.resolution_x, r.resolution_y = 1080, 1920      # format de référence (9:16)
+    scene.frame_set(1)
+    for name in ["CoverCenter"] + [f"TabAnchor{i}" for i in range(len(TABS))]:
+        co = world_to_camera_view(scene, cam, bpy.data.objects[name].matrix_world.translation)
+        print(f"[anchor] {name}: --u:{co.x:.4f}; --v:{1 - co.y:.4f}")
+    r.resolution_x, r.resolution_y = size
+
+
 # --------------------------------------------------------------------------- main
 
 def main():
@@ -151,6 +166,7 @@ def main():
     focus = group("FocusCover")
     cam = macro_camera(scene, focus, 52, 5.6)       # même objectif que l'étape 1
     animate(back, cover, cam, focus, lamp, fill, moon, world_strength)
+    report_anchors(scene, cam)
     finish(scene, args)
 
 

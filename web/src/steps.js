@@ -68,8 +68,33 @@ export const STEPS = {
         if (interactive) el.style.visibility = o < 0.02 ? 'hidden' : 'visible';
       };
 
+      // Avant le premier geste, la couverture s'entrouvre deux fois, comme un livre qui
+      // invite à l'ouvrir ; fini en 4,4 s (sous les 5 s du RGAA 13.8 : pas de bouton pause)
+      const coverPivot = root.getObjectByName('CoverPivot');
+      const restQ = new THREE.Quaternion(), liftQ = new THREE.Quaternion();
+      const X = new THREE.Vector3(1, 0, 0);
+      const TEASES = [1.2, 3.3], TEASE = 1.1, LIFT = THREE.MathUtils.degToRad(6);
+      let clock = 0, done = false, lifted = false;
+      const live = (dt, t) => {
+        const idle = { moved: false, running: false };
+        if (done) return idle;
+        // le lecteur défile : main.js vient de reposer la couverture (seek), on s'arrête
+        if (t > 1e-3) { done = true; lifted = false; return idle; }
+        if (!lifted) restQ.copy(coverPivot.quaternion);
+        clock += dt;
+        const u = TEASES.map((s0) => (clock - s0) / TEASE).find((x) => x >= 0 && x <= 1);
+        const a = u === undefined ? 0 : LIFT * Math.sin(Math.PI * u) ** 2;
+        if (!lifted && a === 0) {
+          if (clock > TEASES.at(-1) + TEASE) done = true;
+          return idle;
+        }
+        coverPivot.quaternion.copy(restQ).multiply(liftQ.setFromAxisAngle(X, -a));
+        lifted = a > 0;
+        return { moved: true, running: false };
+      };
+
       // w, h : taille de la scène, lue par main.js avant toute écriture de style
-      return (t, w, h) => {
+      const update = (t, w, h) => {
         lamp.intensity = lampMax * (1 - smoothstep(f(85), f(115), t));
         const dark = smoothstep(f(60), f(115), t);
         night.forEach((l, i) => { l.intensity = nightMax[i] * (nightFloor[i] + (1 - nightFloor[i]) * dark); });
@@ -83,6 +108,7 @@ export const STEPS = {
         fade(nav, 1 - smoothstep(f(40), f(56), t), true);
         fade(hint, 1 - smoothstep(f(4), f(16), t));
       };
+      return { update, live };
     },
   },
 

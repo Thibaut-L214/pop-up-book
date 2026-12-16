@@ -261,6 +261,8 @@ function start() {
   // pour ne jamais montrer celle d'une autre étape
   let posterWanted = '';
   function showPoster(name) {
+    // fond de l'étape autour de l'image (cadrée en contain, comme la 3D)
+    stage.style.backgroundColor = `#${(STEPS[name].background ?? 0x070a12).toString(16).padStart(6, '0')}`;
     const src = new URL(`assets/${name}_poster.webp`, location.href).href;
     if (src === posterWanted) return;
     posterWanted = src;
