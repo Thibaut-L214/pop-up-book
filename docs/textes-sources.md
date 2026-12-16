@@ -12,6 +12,15 @@ Les exemples des étapes 1 à 4 suivent un seul cas : l'enquête de Belforêt-en
 
 Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'historique git de ce fichier. Il ne collait plus à la scène d'Enquêter, devenue un hangar d'élevage.
 
+## 0. Couverture
+
+> Un livre en cinq étapes · De l'enquête à la loi
+> Comment une enquête de L214 a conduit un géant de la volaille à s'engager pour les poulets
+
+- Sous-titre proposé le 16/12/2026, à valider par L214 (ton, et « géant de la volaille » pour LDC). Il résume le fil rouge : enquête de l'Orne (étapes 1-2), engagement de LDC du 17 juillet 2025 (étape 4), sources ci-dessous.
+- Signature : logo L214 du design system (`lib-design-system`, `picto-logo-l214.tpl.php`), copié tel quel dans `web/assets/logo-l214.svg`, point orange compris (il fait partie du logo ; l'orange reste réservé au don ailleurs).
+- Menu : « Aller directement à une étape », noms des étapes au survol et au focus.
+
 ## 1. Enquêter — Entrer là où personne ne regarde
 
 > Des enquêteurs et enquêtrices filment l'intérieur des élevages et des abattoirs, ces lieux fermés que le public ne voit jamais.

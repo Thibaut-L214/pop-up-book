@@ -872,8 +872,21 @@ def night_sky(scene):
     return moon, fill, strength
 
 
-# Cadrage de l'étape 1, où finit aussi la descente de caméra de la couverture (raccord)
+# Cadrage de l'étape 1, page dépliée
 NIGHT_CAMERA = dict(location=(0.016, -0.40, 0.115), target=(0.004, -0.02, 0.070))
+# Raccord couverture → étape 1 : le livre ouvert vu en plongée, page du fond encore couchée.
+# La couverture y finit ; l'étape 1 en part et descend vers NIGHT_CAMERA pendant que sa
+# page se relève (au ras d'une page couchée, on ne comprenait pas ce qu'on regardait).
+BRIDGE_CAMERA = dict(location=(0.012, -0.60, 0.64), target=(0.0, -0.07, 0.0))
+
+
+def camera_keys(cam, frames):
+    """Clés de caméra : [(image, dict(location=…, target=…))]."""
+    for f, c in frames:
+        cam.location = c['location']
+        look_at(cam, c['target'])
+        cam.keyframe_insert('location', frame=f)
+        cam.keyframe_insert('rotation_euler', frame=f)
 
 
 def macro_camera(scene, focus, lens, fstop, location=None, target=None):

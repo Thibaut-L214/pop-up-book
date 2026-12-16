@@ -11,9 +11,10 @@ dépassent de la tranche. Le titre n'est PAS dans la 3D : c'est le <h1> HTML de 
 
 Timeline (24 fps, 120 images) :
     1-25    repos, livre fermé, lampe de bureau allumée
-    25-95   la couverture pivote de 180° sur le dos ; la caméra commence à descendre
+    25-95   la couverture pivote de 180° sur le dos ; la caméra glisse vers la plongée
+    80-94   les marque-pages rentrent dans la tranche (l'étape 1 n'en a pas)
     95-120  la première double page s'entrouvre à 15° (pose de l'image 1 d'« Enquêter »),
-            la caméra arrive au cadrage de l'étape 1, la lampe s'éteint : reste la lune
+            la caméra arrive en plongée (BRIDGE_CAMERA), la lampe s'éteint : reste la lune
 Le livre fermé contient la double page d'Enquêter, construite par build_enqueter.build_spread
 et figée dans sa pose de l'image 1 (pièces couchées, porte close, lumières éteintes) : la
 dernière image de la couverture est l'image 1 d'Enquêter, la page coupe de l'une à l'autre.
@@ -36,7 +37,8 @@ import build_enqueter as enqueter  # noqa: E402  (la double page que le livre fe
 TABS = ((-0.112, -0.005, 0.026), (-0.056, 0.004, 0.032), (0.000, 0.009, 0.024),
         (0.056, 0.017, 0.030), (0.112, 0.022, 0.027))
 
-CAM_START = dict(location=(0.05, -0.96, 0.74), target=(0.0, -0.118, 0.0))
+# Assez près pour que le livre fermé occupe l'écran d'un téléphone, marque-pages compris
+CAM_START = dict(location=(0.041, -0.808, 0.607), target=(0.0, -0.118, 0.0))
 
 
 # ------------------------------------------------------------------------- helpers
@@ -65,6 +67,16 @@ def build_tabs(mats):
         tab = mesh_from_polys(f"Tab{i}", polys, mats[f'tab{i}'], normal_hint=(0, 0, 1))
         solidify(tab, 0.00035, -1)
         tag(tab, bake_size=256, rough=0.82)
+        # Ils rentrent dans le livre avant la coupe vers l'étape 1, qui n'en a pas (vus
+        # d'en haut, ils y apparaîtraient puis disparaîtraient)
+        # : glissés dans la tranche, puis descendus dans le bloc du bas, livre encore fermé
+        # (entre les deux moitiés entrouvertes, ou à travers le trou de la lune, on les verrait)
+        rest = Vector()
+        inside = Vector((0.0, out + 0.006, 0.0))
+        for f, loc in ((1, rest), (80, rest), (90, inside),
+                       (94, inside + Vector((0.0, 0.02, -z - 0.006)))):
+            tab.location = loc
+            tab.keyframe_insert('location', frame=f)
         # repère pour le lien HTML de l'étape, sous la pointe
         group(f"TabAnchor{i}", location=(x, edge_y - out, z + droop(edge_y - out)))
 
@@ -86,12 +98,9 @@ def animate(back, cover, cam, focus, lamp, fill, moon, world_strength):
     key(back, 'rotation_euler', [(1, CLOSED), (95, CLOSED), (120, BACK_START)], 0)
     key(cover, 'rotation_euler', [(1, 0.0), (25, 0.0), (95, OPEN_COVER)], 0)
 
-    # Caméra : plongée de trois quarts → cadrage de l'étape 1 (même objectif, 52 mm)
-    for f, c in ((1, CAM_START), (35, CAM_START), (118, NIGHT_CAMERA)):
-        cam.location = c['location']
-        look_at(cam, c['target'])
-        cam.keyframe_insert('location', frame=f)
-        cam.keyframe_insert('rotation_euler', frame=f)
+    # Caméra : trois quarts sur le livre fermé → plongée sur le livre ouvert, d'où l'étape 1
+    # part (même objectif, 52 mm)
+    camera_keys(cam, ((1, CAM_START), (35, CAM_START), (118, BRIDGE_CAMERA)))
     for f, loc in ((1, (0.0, -0.13, 0.032)), (35, (0.0, -0.13, 0.032)), (118, (0.002, -0.078, 0.02))):
         focus.location = loc
         focus.keyframe_insert('location', frame=f)

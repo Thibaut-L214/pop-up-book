@@ -496,7 +496,9 @@ def main():
     cover = build_binding(mats, back, back_children[2], tex_scale=0.5)
     cover.rotation_euler.x = OPEN_COVER
     night_sky(scene)
-    macro_camera(scene, focus, 52, 4.0, **NIGHT_CAMERA)
+    # Part de la plongée où finit la couverture, descend pendant que la page se relève
+    cam = macro_camera(scene, focus, 52, 4.0)
+    camera_keys(cam, ((1, BRIDGE_CAMERA), (56, NIGHT_CAMERA)))
     animate(back, cover)
     finish(scene, args)
 

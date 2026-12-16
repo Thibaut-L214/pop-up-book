@@ -65,7 +65,9 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 
 /* Étape 0 : la couverture. Le titre et le menu sont en HTML ; avec WebGL, le script les
    pose sur la couverture et sur les marque-pages 3D (variables --x / --y). */
-.cover { height: 260svh; }
+/* 2 écrans : une ouverture plus longue laissait des plans vides entre le livre fermé et
+   l'étape 1 */
+.cover { height: 200svh; }
 .cover-overlay {
   position: sticky; top: 0;
   height: 100svh;
@@ -77,6 +79,21 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 }
 .cover-title h1 { margin: 0; text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85); }
 .cover-title .kicker { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
+.cover-sub {
+  margin: 0.6rem auto 0;
+  max-width: 24rem;
+  font-size: 0.9375rem;
+  line-height: 1.35;
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+}
+.cover-sign { margin: 0.8rem 0 0; }
+.cover-sign img { display: inline-block; vertical-align: top; }
+.cover-nav-label {
+  margin: 0 0 0.6rem;
+  font-size: 0.875rem;
+  color: var(--ink-soft);
+  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+}
 .cover-nav ol {
   list-style: none; margin: 0; padding: 0;
   display: flex; gap: 0.75rem;
@@ -91,7 +108,21 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   font-weight: 700;
   text-decoration: none;
 }
+.cover-nav a { position: relative; }
 .cover-nav a:hover { background: rgba(7, 10, 18, 1); }
+/* Nom de l'étape : lu avec le numéro par les lecteurs d'écran, affiché au survol et au focus */
+.tab-label {
+  position: absolute; width: 1px; height: 1px; overflow: hidden;
+  clip-path: inset(50%); white-space: nowrap;
+}
+.cover-nav a:hover .tab-label, .cover-nav a:focus-visible .tab-label {
+  width: auto; height: auto; overflow: visible; clip-path: none;
+  top: calc(100% + 0.4rem); left: 50%; transform: translateX(-50%);
+  padding: 0.2rem 0.55rem;
+  background: rgba(7, 10, 18, 0.92);
+  border-radius: 4px;
+  font-size: 0.875rem; font-weight: 400;
+}
 .cover-hint { margin: 0; color: var(--ink-soft); font-size: 0.9375rem; }
 
 /* Rogné : un titre ou un marque-page projeté hors de l'écran (couverture ouverte, position
@@ -102,7 +133,15 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   position: absolute;
   left: var(--x, 50%); top: var(--y, 42%);
   transform: translate(-50%, -50%);
-  width: min(90vw, 28rem);
+  /* --cover-w : largeur de la couverture à l'écran (steps.js) ; le titre y tient */
+  width: min(90vw, calc(var(--cover-w, 28rem) * 0.88));
+}
+.has-gl .cover-title h1 { font-size: clamp(1.6rem, calc(var(--cover-w, 28rem) * 0.105), 4.5rem); }
+.has-gl .cover-nav-label {
+  position: absolute; margin: 0;
+  left: var(--x, 50%); top: var(--y, 66%);
+  transform: translate(-50%, 4.2rem);     /* sous les pastilles */
+  white-space: nowrap;
 }
 .has-gl .cover-nav li {
   position: absolute;
