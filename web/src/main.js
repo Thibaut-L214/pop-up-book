@@ -436,6 +436,21 @@ function start() {
     if (sec === shown) return;
     shown = sec;
     if (sec) { showPoster(sec.name); unloadFar(sec); }
+    showProgress(sec);
+  }
+
+  // Repère permanent des étapes : caché sur la couverture (ses marque-pages font menu),
+  // l'étape en cours marquée (aria-current) ; le don n'est pas une étape
+  const progress = document.querySelector('.progress');
+  const progressLinks = progress ? [...progress.querySelectorAll('a')] : [];
+  function showProgress(sec) {
+    if (!progress) return;
+    progress.hidden = !sec || sec === sections[0];
+    const id = sec?.el.id;
+    progressLinks.forEach((a) => {
+      if (a.hash === `#${id}`) a.setAttribute('aria-current', 'step');
+      else a.removeAttribute('aria-current');
+    });
   }
 
   // Temps lissé vers target ; posé directement si figé, mouvement réduit ou première image

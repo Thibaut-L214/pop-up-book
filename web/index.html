@@ -53,24 +53,44 @@
       </figcaption>
     </figure>
     <div class="cover-overlay">
+      <a class="cover-brand" href="https://www.l214.com/"><img src="assets/logo-l214.svg" alt="L214, accueil du site" width="64" height="20"></a>
+      <!-- Sur la couverture, seulement ce qu'un livre y porterait : le titre -->
       <div class="cover-title" style="--u:0.4995; --v:0.4664">
-        <p class="kicker">Un livre en cinq étapes</p>
         <h1 id="titre">De l'enquête à la loi</h1>
-        <p class="cover-sub">Comment une enquête de L214 a conduit un géant de la volaille à s'engager pour les poulets</p>
-        <p class="cover-sign"><img src="assets/logo-l214.svg" alt="L214" width="60" height="18"></p>
       </div>
+      <!-- Contexte : dans le noir, au-dessus du livre -->
+      <div class="cover-intro">
+        <p class="kicker">Un livre en cinq étapes</p>
+        <p class="cover-sub">Comment une enquête de L214 a conduit un géant de la volaille à s'engager pour les poulets</p>
+      </div>
+      <!-- Les marque-pages 3D eux-mêmes sont les liens (zone de clic posée dessus) -->
       <nav class="cover-nav" aria-label="Étapes du livre">
         <ol>
-          <li style="--i:0; --u:0.1222; --v:0.6754; --tab:#c94417"><a href="#etape-1">1<span class="tab-label">Enquêter</span></a></li>
-          <li style="--i:1; --u:0.2929; --v:0.6771; --tab:#5f68d9"><a href="#etape-2">2<span class="tab-label">Révéler</span></a></li>
-          <li style="--i:2; --u:0.4724; --v:0.6648; --tab:#ffffff"><a href="#etape-3">3<span class="tab-label">Mobiliser</span></a></li>
-          <li style="--i:3; --u:0.6515; --v:0.6676; --tab:#fce283"><a href="#etape-4">4<span class="tab-label">Négocier</span></a></li>
-          <li style="--i:4; --u:0.8343; --v:0.6619; --tab:#828aea"><a href="#etape-5">5<span class="tab-label">Changer la loi</span></a></li>
+          <li style="--u:0.1222; --v:0.6754; --tab:#c94417"><a href="#etape-1"><span class="tab-label">1 · Enquêter</span></a></li>
+          <li style="--u:0.2929; --v:0.6771; --tab:#5f68d9"><a href="#etape-2"><span class="tab-label">2 · Révéler</span></a></li>
+          <li style="--u:0.4724; --v:0.6648; --tab:#ffffff"><a href="#etape-3"><span class="tab-label">3 · Mobiliser</span></a></li>
+          <li style="--u:0.6515; --v:0.6676; --tab:#fce283"><a href="#etape-4"><span class="tab-label">4 · Négocier</span></a></li>
+          <li style="--u:0.8343; --v:0.6619; --tab:#828aea"><a href="#etape-5"><span class="tab-label">5 · Changer la loi</span></a></li>
         </ol>
       </nav>
-      <p class="cover-hint"><span class="hint-touch">Glissez vers le haut pour ouvrir le livre</span><span class="hint-mouse">Faites défiler, ou appuyez sur Espace, pour ouvrir le livre</span></p>
+      <div class="cover-start">
+        <a class="cover-cta" href="#etape-1">Ouvrir le livre</a>
+        <p class="cover-hint"><span class="hint-touch">ou glissez vers le haut</span><span class="hint-mouse">ou faites défiler, ou appuyez sur Espace</span></p>
+      </div>
     </div>
   </header>
+
+  <!-- Repère permanent des étapes (affiché par main.js après la couverture) : des
+       marque-pages sur le bord droit, celui de l'étape en cours sort davantage -->
+  <nav class="progress" aria-label="Progression dans le livre" hidden>
+    <ol>
+      <li style="--tab:#c94417"><a href="#etape-1"><span class="tab-label">1 · Enquêter</span></a></li>
+      <li style="--tab:#5f68d9"><a href="#etape-2"><span class="tab-label">2 · Révéler</span></a></li>
+      <li style="--tab:#ffffff"><a href="#etape-3"><span class="tab-label">3 · Mobiliser</span></a></li>
+      <li style="--tab:#fce283"><a href="#etape-4"><span class="tab-label">4 · Négocier</span></a></li>
+      <li style="--tab:#828aea"><a href="#etape-5"><span class="tab-label">5 · Changer la loi</span></a></li>
+    </ol>
+  </nav>
 
   <!-- Scène fixe partagée : une seule toile WebGL, l'étape active s'y dessine -->
   <div class="stage" aria-hidden="true">

@@ -19,7 +19,8 @@ Ancien fil (abandonné) : Alès (2015) pour les étapes 1 et 2, sources dans l'h
 
 - Sous-titre proposé le 16/12/2026, à valider par L214 (ton, et « géant de la volaille » pour LDC). Il résume le fil rouge : enquête de l'Orne (étapes 1-2), engagement de LDC du 17 juillet 2025 (étape 4), sources ci-dessous.
 - Signature : logo L214 du design system (`lib-design-system`, `picto-logo-l214.tpl.php`), copié tel quel dans `web/assets/logo-l214.svg`, point orange compris (il fait partie du logo ; l'orange reste réservé au don ailleurs).
-- Menu : pastilles numérotées sous les marque-pages, noms des étapes au survol et au focus.
+- Couverture : le titre seul sur l'objet ; surtitre et sous-titre au-dessus du livre ; bouton « Ouvrir le livre », puis « ou glissez vers le haut » (tactile) / « ou faites défiler, ou appuyez sur Espace » (souris et clavier).
+- Menu : les marque-pages 3D sont les liens, nom de l'étape (« 1 · Enquêter ») au survol et au focus ; après la couverture, les mêmes marque-pages sur le bord droit de l'écran.
 
 ## 1. Enquêter — Entrer là où personne ne regarde
 

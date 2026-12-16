@@ -93,67 +93,98 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
   left: var(--x, calc(50% + (var(--u) - 0.5) * var(--img-w)));
   top: var(--y, calc(50% + (var(--v) - 0.5) * var(--img-h)));
 }
+/* Le titre, seul texte sur l'objet, comme imprimé : crème sur la toile, ombre courte */
 .cover-title {
   transform: translate(-50%, -50%);
-  /* --cover-w : largeur de la couverture à l'écran (steps.js ; sinon 97,9 % de l'image) */
-  width: min(90vw, calc(var(--cover-w, var(--img-w) * 0.979) * 0.88));
+  /* --cover-w : largeur de la couverture à l'écran (steps.js ; sinon 97,9 % de l'image) ;
+     le titre tient dans le cadre gaufré */
+  width: min(90vw, calc(var(--cover-w, var(--img-w) * 0.979) * 0.8));
 }
 .cover-title h1 {
   margin: 0;
   font-size: clamp(1.6rem, calc(var(--cover-w, var(--img-w) * 0.979) * 0.105), 4.5rem);
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.85);
+  color: #efe6d2;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.55), 0 0 1px rgba(0, 0, 0, 0.4);
+  text-wrap: balance;
 }
-.cover-title .kicker { text-shadow: 0 1px 12px rgba(0, 0, 0, 0.9); }
-.cover-sub {
-  margin: 0.6rem auto 0;
-  max-width: 24rem;
-  font-size: 0.9375rem;
-  line-height: 1.35;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.95);
+
+/* En-tête : la signature, en haut à gauche */
+.cover-brand {
+  position: absolute; z-index: 1;
+  top: calc(1rem + env(safe-area-inset-top)); left: 1rem;
+  display: block; padding: 0.4rem 0;       /* cible de 28 px de haut, 64 de large */
 }
-.cover-sign { margin: 0.8rem 0 0; }
-.cover-sign img { display: inline-block; vertical-align: top; }
-.cover-nav ol { list-style: none; margin: 0; padding: 0; }
-.cover-nav li { transform: translate(-50%, 0.6rem); }     /* sous la pointe du marque-page */
+.cover-brand img { display: block; }
+
+/* Contexte, dans le noir au-dessus du livre : son bas à 31 % de l'image de référence
+   (le haut de la couverture est à 34 %) */
+.cover-intro {
+  position: absolute;
+  left: 50%;
+  bottom: calc(50% - (0.31 - 0.5) * var(--img-h));
+  transform: translateX(-50%);
+  width: min(90vw, 26rem);
+}
+.cover-intro .kicker { margin-bottom: 0.5rem; }
+.cover-sub { margin: 0; font-size: 1rem; line-height: 1.4; }
+
+/* Marque-pages : la zone de clic est posée sur le marque-page 3D (le repère est sous sa
+   pointe) ; le nom de l'étape s'affiche au survol et au focus */
+.cover-nav ol, .progress ol { list-style: none; margin: 0; padding: 0; }
+.cover-nav li { transform: translate(-50%, -85%); }
 .cover-nav a {
   position: relative;
-  display: flex; align-items: center; justify-content: center;
+  display: block;
   width: 44px; height: 44px;              /* cible tactile */
-  border: 3px solid var(--tab);
-  border-radius: 50%;
-  background: rgba(7, 10, 18, 0.85);
-  color: var(--ink);
-  font-weight: 700;
-  text-decoration: none;
+  border-radius: 4px;
 }
-.cover-nav a:hover { background: rgba(7, 10, 18, 1); }
-/* Nom de l'étape : lu avec le numéro par les lecteurs d'écran, affiché au survol et au focus */
+.cover-nav a:hover { background: rgba(255, 255, 255, 0.08); }
+/* Nom de l'étape : lu par les lecteurs d'écran, affiché au survol et au focus */
 .tab-label {
   position: absolute; width: 1px; height: 1px; overflow: hidden;
   clip-path: inset(50%); white-space: nowrap;
 }
-.cover-nav a:hover .tab-label, .cover-nav a:focus-visible .tab-label {
+.cover-nav a:hover .tab-label, .cover-nav a:focus-visible .tab-label,
+.progress a:hover .tab-label, .progress a:focus-visible .tab-label {
   width: auto; height: auto; overflow: visible; clip-path: none;
-  top: calc(100% + 0.4rem); left: 50%; transform: translateX(-50%);
   padding: 0.2rem 0.55rem;
   background: rgba(7, 10, 18, 0.92);
   border-radius: 4px;
+  color: var(--ink);
   font-size: 0.875rem; font-weight: 400;
 }
+.cover-nav a:hover .tab-label, .cover-nav a:focus-visible .tab-label {
+  top: calc(100% + 0.5rem); left: 50%; transform: translateX(-50%);
+}
 
-/* Invitation à défiler : texte selon le pointeur (doigt ou souris/clavier), chevron qui
-   rebondit trois fois (immobile en mouvement réduit) */
+/* Action principale, sous le livre ; l'invitation à défiler en second */
+.cover-start {
+  position: absolute; left: 0; right: 0;
+  top: calc(50% + (0.75 - 0.5) * var(--img-h));
+  display: flex; flex-direction: column; align-items: center; gap: 0.6rem;
+}
+.cover-cta {
+  display: inline-flex; align-items: center;
+  min-height: 44px;
+  padding: 0.6rem 1.6rem;
+  border-radius: 22px;
+  background: var(--ink);
+  color: var(--bg);
+  font-weight: 700;
+  text-decoration: none;
+}
+.cover-cta:hover { background: #fff; }
+/* texte selon le pointeur (doigt ou souris/clavier), chevron qui rebondit trois fois
+   (immobile en mouvement réduit) */
 .cover-hint {
-  position: absolute; left: 0; right: 0; bottom: calc(5svh + env(safe-area-inset-bottom));
   margin: 0;
-  display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
-  color: var(--ink);
-  font-size: 1rem;
-  text-shadow: 0 1px 10px rgba(0, 0, 0, 0.9);
+  display: flex; flex-direction: column; align-items: center; gap: 0.4rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
 }
 .cover-hint::after {
   content: "" / "";
-  width: 12px; height: 12px;
+  width: 10px; height: 10px;
   border-right: 2px solid currentColor; border-bottom: 2px solid currentColor;
   transform: rotate(45deg);
   animation: hint-bounce 1.6s ease-in-out 3;   /* 4,8 s : sous les 5 s du RGAA 13.8 */
@@ -170,6 +201,37 @@ h2 { font-size: clamp(1.8rem, 7vw, 3rem); }
 @media (prefers-reduced-motion: reduce) {
   .cover-hint::after { animation: none; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }       /* « Ouvrir le livre » : on voit l'ouverture */
+}
+
+/* Repère permanent des étapes : marque-pages sur le bord droit (main.js l'affiche après la
+   couverture et marque l'étape en cours, aria-current) */
+.progress {
+  position: fixed; z-index: 4;
+  right: 0; top: 50%;
+  transform: translateY(-50%);
+}
+.progress ol { display: flex; flex-direction: column; gap: 6px; }
+.progress a {
+  position: relative;
+  display: flex; justify-content: flex-end; align-items: center;
+  width: 28px; height: 36px;              /* cible de 28 × 36 px (RGAA : 24 au moins) */
+}
+.progress a::before {
+  content: "";
+  width: 8px; height: 28px;
+  border-radius: 3px 0 0 3px;
+  background: var(--tab);
+  box-shadow: 0 0 0 1px rgba(7, 10, 18, 0.55);
+  transition: width 0.2s;
+}
+.progress a[aria-current="step"]::before { width: 18px; }
+.progress a:hover::before { width: 14px; }
+.progress a:hover .tab-label, .progress a:focus-visible .tab-label {
+  right: calc(100% + 0.4rem); top: 50%; transform: translateY(-50%);
+}
+.progress[hidden] { display: none; }
 
 /* Scrollytelling : une scène fixe partagée (WebGL), les cartes défilent par-dessus.
    Sans WebGL ni JS, chaque section montre son image fixe (.fallback), collée en haut. */

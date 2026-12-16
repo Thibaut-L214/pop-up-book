@@ -42,7 +42,8 @@ export const STEPS = {
       // Titre et menu HTML posés sur la couverture et sous les marque-pages
       const overlay = document.querySelector('.cover-overlay');
       const title = overlay.querySelector('.cover-title');
-      const hint = overlay.querySelector('.cover-hint');
+      const intro = overlay.querySelector('.cover-intro');
+      const start = overlay.querySelector('.cover-start');
       const items = [...overlay.querySelectorAll('.cover-nav li')];
       const center = root.getObjectByName('CoverCenter');
       const tabs = items.map((_, i) => root.getObjectByName(`TabAnchor${i}`));
@@ -104,7 +105,9 @@ export const STEPS = {
         fade(title, 1 - smoothstep(f(22), f(42), t));
         // le menu reste tant que les marque-pages sont là (ils rentrent dans le livre à 80)
         fade(nav, 1 - smoothstep(f(40), f(56), t), true);
-        fade(hint, 1 - smoothstep(f(4), f(16), t));
+        // contexte et bouton d'ouverture s'effacent dès le premier geste
+        fade(intro, 1 - smoothstep(f(4), f(20), t));
+        fade(start, 1 - smoothstep(f(4), f(16), t), true);
       };
       return { update, live };
     },
