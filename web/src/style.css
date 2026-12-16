@@ -1,5 +1,24 @@
-/* Mobile first. Polices : FatFrank (titres) et Source Sans 3 (texte), à auto-héberger
-   dans assets/fonts/ ; en attendant, repli système. */
+/* Mobile first. Polices de la charte, copiées du design system L214
+   (lib-design-system/assets/fonts/, woff2 seulement : la page vise des navigateurs
+   récents). Licence FatFrank : à noter, référence à demander à L214. */
+@font-face {
+  font-family: "FatFrank";
+  src: url("../assets/fonts/FatFrank-Regular.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../assets/fonts/SourceSans3-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Source Sans 3";
+  src: url("../assets/fonts/SourceSans3-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
 :root {
   --bg: #070a12;
   --ink: #f4f1ea;
